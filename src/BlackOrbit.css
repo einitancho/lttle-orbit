@@ -1,0 +1,1718 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap');
+
+.black-orbit {
+  --bo-bg: #49364f;
+  --bo-panel: rgba(42, 31, 48, .42);
+  --bo-line: rgba(226, 197, 225, .13);
+  --bo-accent: #c58eae;
+  --bo-light: #f4eaff;
+  --bo-muted: rgba(244, 234, 255, .55);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 620px;
+  padding: 17px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  color: var(--bo-light);
+  background:
+    radial-gradient(ellipse at 50% 8%, rgba(197, 142, 174, .19), transparent 48%),
+    radial-gradient(ellipse at 50% 95%, rgba(35, 25, 42, .55), transparent 65%),
+    var(--bo-bg);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: .1px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.black-orbit::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.black-orbit *,
+.black-orbit *::before,
+.black-orbit *::after {
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.black-orbit button,
+.black-orbit input {
+  font: inherit;
+}
+
+.bo-atmosphere {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: rgba(244, 234, 255, .07);
+}
+
+.bo-atmosphere span {
+  position: absolute;
+  font-size: 75px;
+}
+
+.bo-atmosphere span:nth-child(1) {
+  top: 22%;
+  right: -22px;
+}
+
+.bo-atmosphere span:nth-child(2) {
+  top: 57%;
+  left: -30px;
+  font-size: 90px;
+}
+
+.bo-atmosphere span:nth-child(3) {
+  right: 12%;
+  bottom: 8%;
+  font-size: 52px;
+}
+
+.bo-header {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 34px 1fr 34px;
+  align-items: center;
+  min-height: 40px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--bo-line);
+}
+
+.bo-back-button,
+.bo-balance-refresh {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--bo-line);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .035);
+  color: var(--bo-light);
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.bo-balance-refresh {
+  justify-self: end;
+}
+
+.bo-brand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: var(--bo-light);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 2.5px;
+}
+
+.bo-brand > span:last-child > span {
+  color: var(--bo-accent);
+}
+
+.bo-brand-mark {
+  color: var(--bo-accent);
+  font-size: 17px;
+}
+
+.bo-main {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding-bottom: 20px;
+}
+
+.bo-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 25px 0 20px;
+  text-align: center;
+}
+
+.bo-orbit-emblem {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 16px;
+}
+
+.bo-emblem-ring {
+  position: absolute;
+  border: 1px solid rgba(197, 142, 174, .42);
+  border-radius: 50%;
+}
+
+.ring-one {
+  width: 62px;
+  height: 62px;
+}
+
+.ring-two {
+  width: 43px;
+  height: 43px;
+  border-color: rgba(244, 234, 255, .23);
+}
+
+.bo-emblem-core {
+  color: var(--bo-light);
+  font-size: 27px;
+}
+
+.bo-emblem-dot {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  color: var(--bo-accent);
+  font-size: 27px;
+}
+
+.bo-eyebrow {
+  color: var(--bo-accent);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2px;
+}
+
+.bo-hero h1 {
+  margin: 7px 0 4px;
+  color: var(--bo-light);
+  font-size: 25px;
+  font-weight: 500;
+  letter-spacing: 1.5px;
+}
+
+.bo-hero p {
+  margin: 0;
+  color: var(--bo-muted);
+  font-size: 11px;
+  letter-spacing: .35px;
+}
+
+.bo-wallet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 58px;
+  padding: 12px 15px;
+  border-top: 1px solid var(--bo-line);
+  border-bottom: 1px solid var(--bo-line);
+}
+
+.bo-wallet-label {
+  color: var(--bo-muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+}
+
+.bo-wallet-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--bo-light);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.bo-wallet-value span {
+  color: var(--bo-accent);
+  font-size: 17px;
+}
+
+.bo-error {
+  position: absolute;
+  margin-top: 38px;
+  color: #e5a0b3;
+  font-size: 9px;
+}
+
+.bo-bet-panel {
+  margin-top: 20px;
+  padding: 15px;
+  border: 1px solid var(--bo-line);
+  border-radius: 13px;
+  background: var(--bo-panel);
+}
+
+.bo-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--bo-light);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+}
+
+.bo-muted {
+  color: var(--bo-muted);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: .8px;
+}
+
+.bo-bet-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 13px;
+}
+
+.bo-bet-control > button {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border: 1px solid var(--bo-line);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .035);
+  color: var(--bo-light);
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.bo-bet-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--bo-accent);
+}
+
+.bo-bet-value > span {
+  font-size: 16px;
+}
+
+.bo-bet-value input {
+  width: 82px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--bo-light);
+  font-size: 23px;
+  text-align: center;
+}
+
+.bo-bet-value input::-webkit-inner-spin-button,
+.bo-bet-value input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.bo-bet-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  margin-top: 13px;
+}
+
+.bo-bet-presets button {
+  min-height: 29px;
+  border: 1px solid var(--bo-line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .025);
+  color: var(--bo-muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.bo-bet-presets button.active {
+  border-color: rgba(197, 142, 174, .7);
+  background: rgba(197, 142, 174, .17);
+  color: var(--bo-light);
+}
+
+.bo-payout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bo-line);
+}
+
+.bo-payout > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bo-payout span {
+  color: var(--bo-muted);
+  font-size: 9px;
+}
+
+.bo-payout strong {
+  color: var(--bo-light);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.bo-bet-note {
+  margin: 12px 0 0;
+  color: rgba(244, 234, 255, .38);
+  font-size: 9px;
+  text-align: center;
+}
+
+.bo-mode-section {
+  margin-top: 22px;
+}
+
+.bo-mode-section > .bo-section-heading {
+  margin-bottom: 9px;
+}
+
+.bo-mode-card {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 61px;
+  margin-top: 7px;
+  padding: 10px 12px;
+  border: 1px solid var(--bo-line);
+  border-radius: 11px;
+  background: rgba(42, 31, 48, .32);
+  color: var(--bo-light);
+  text-align: left;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+
+.bo-mode-card:hover {
+  border-color: rgba(197, 142, 174, .45);
+  background: rgba(197, 142, 174, .09);
+}
+
+.bo-mode-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 12px;
+  border: 1px solid rgba(197, 142, 174, .22);
+  border-radius: 10px;
+  color: var(--bo-accent);
+  font-size: 19px;
+}
+
+.bo-mode-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bo-mode-copy strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.bo-mode-copy small {
+  color: var(--bo-muted);
+  font-size: 9px;
+}
+
+.bo-mode-arrow {
+  color: var(--bo-muted);
+  font-size: 16px;
+}
+
+.bo-game {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 420px;
+  min-height: 520px;
+  margin: 0 auto;
+  padding-top: 15px;
+}
+
+.bo-game-topline {
+  display: flex;
+  justify-content: space-between;
+  color: var(--bo-muted);
+  font-size: 9px;
+  letter-spacing: 1.2px;
+}
+
+.bo-game-topline b {
+  color: var(--bo-light);
+  font-weight: 500;
+}
+
+.bo-game-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 19px 0 14px;
+  color: var(--bo-muted);
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.bo-game-orbit {
+  color: var(--bo-accent);
+  font-size: 17px;
+}
+
+.bo-table {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-around;
+  min-height: 365px;
+  padding: 20px 12px;
+  border: 1px solid rgba(197, 142, 174, .23);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at center, rgba(105, 75, 105, .28), rgba(31, 25, 39, .58) 75%);
+  box-shadow: inset 0 0 45px rgba(0, 0, 0, .13);
+}
+
+.bo-player-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 13px;
+}
+
+.bo-player-label {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 9px;
+}
+
+.bo-seat-symbol {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border: 1px solid var(--bo-line);
+  border-radius: 50%;
+  color: var(--bo-accent);
+  font-size: 13px;
+}
+
+.bo-player-label > div:not(.bo-score) {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bo-player-label strong {
+  color: var(--bo-light);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+}
+
+.bo-player-label small {
+  color: var(--bo-muted);
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+
+.bo-score {
+  margin-left: auto;
+  color: var(--bo-light);
+  font-size: 17px;
+}
+
+.bo-cards {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 98px;
+}
+
+.bo-card {
+  position: relative;
+  display: flex;
+  flex: 0 1 63px;
+  align-items: center;
+  justify-content: center;
+  width: 63px;
+  height: 92px;
+  max-width: 63px;
+  border: 1px solid rgba(244, 234, 255, .55);
+  border-radius: 9px;
+  background: linear-gradient(145deg, #f5edf5, #ded0e0);
+  color: #4d3a55;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, .2);
+  animation: bo-card-appear .28s ease both;
+}
+
+.bo-card-rose {
+  color: #a65f83;
+}
+
+.bo-card-corner {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.bo-card-corner strong {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.bo-card-corner-bottom {
+  top: auto;
+  right: 6px;
+  bottom: 5px;
+  left: auto;
+  transform: rotate(180deg);
+}
+
+.bo-card-center {
+  font-size: 29px;
+}
+
+.bo-card-hidden {
+  flex-direction: column;
+  gap: 8px;
+  border-color: rgba(197, 142, 174, .55);
+  background:
+    radial-gradient(circle at center, rgba(197, 142, 174, .2), transparent 65%),
+    linear-gradient(145deg, #57435f, #30263c);
+  color: var(--bo-light);
+}
+
+.bo-card-orbit {
+  font-size: 25px;
+  color: var(--bo-accent);
+}
+
+.bo-card-orbit.small {
+  font-size: 13px;
+  color: rgba(244, 234, 255, .65);
+}
+
+.bo-card-back-name {
+  color: rgba(244, 234, 255, .7);
+  font-size: 5px;
+  letter-spacing: 1.2px;
+}
+
+.bo-table-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: rgba(197, 142, 174, .6);
+  font-size: 10px;
+}
+
+.bo-table-divider i {
+  width: 22px;
+  height: 1px;
+  background: var(--bo-line);
+}
+
+.bo-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-top: 15px;
+}
+
+.bo-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 43px;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+  cursor: pointer;
+}
+
+.bo-hit {
+  border: 1px solid rgba(197, 142, 174, .65);
+  background: rgba(197, 142, 174, .2);
+  color: var(--bo-light);
+}
+
+.bo-stand {
+  border: 1px solid var(--bo-line);
+  background: rgba(255, 255, 255, .045);
+  color: var(--bo-light);
+}
+
+.bo-actions button span {
+  color: var(--bo-accent);
+  font-size: 14px;
+}
+
+.bo-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 15px;
+  padding: 17px;
+  border: 1px solid var(--bo-line);
+  border-radius: 13px;
+  background: rgba(42, 31, 48, .45);
+  text-align: center;
+}
+
+.bo-result-symbol {
+  color: var(--bo-accent);
+  font-size: 25px;
+}
+
+.bo-result-title {
+  margin-top: 7px;
+  color: var(--bo-light);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 1.5px;
+}
+
+.bo-result p {
+  margin: 5px 0;
+  color: var(--bo-muted);
+  font-size: 10px;
+}
+
+.bo-result-score {
+  margin: 7px 0 14px;
+  color: var(--bo-light);
+  font-size: 20px;
+}
+
+.bo-result-score span {
+  margin: 0 10px;
+  color: var(--bo-accent);
+}
+
+.bo-primary-button {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid rgba(197, 142, 174, .65);
+  border-radius: 9px;
+  background: rgba(197, 142, 174, .2);
+  color: var(--bo-light);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+}
+
+.bo-text-button {
+  margin-top: 11px;
+  padding: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--bo-muted);
+  font-size: 9px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.bo-game-footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 17px;
+  padding-bottom: 4px;
+  color: rgba(244, 234, 255, .35);
+  font-size: 8px;
+  letter-spacing: 1.2px;
+}
+
+.bo-owner-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  padding: 65px 8px 20px;
+  text-align: center;
+}
+
+.bo-owner-emblem {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 20px;
+  border: 1px solid rgba(197, 142, 174, .4);
+  border-radius: 50%;
+  background: rgba(197, 142, 174, .08);
+  color: var(--bo-accent);
+  font-size: 34px;
+}
+
+.bo-owner-screen h2 {
+  margin: 10px 0 7px;
+  color: var(--bo-light);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.bo-owner-screen > p {
+  max-width: 260px;
+  margin: 0;
+  color: var(--bo-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.bo-owner-bet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 25px 0 15px;
+  padding: 15px;
+  border-top: 1px solid var(--bo-line);
+  border-bottom: 1px solid var(--bo-line);
+  color: var(--bo-muted);
+  font-size: 9px;
+  letter-spacing: 1.2px;
+}
+
+.bo-owner-bet strong {
+  color: var(--bo-light);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.bo-coming-soon {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 20px;
+  color: var(--bo-muted);
+  font-size: 8px;
+  letter-spacing: 1.3px;
+}
+
+.bo-coming-soon span {
+  color: var(--bo-accent);
+  font-size: 14px;
+}
+
+@keyframes bo-card-appear {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 380px) {
+  .black-orbit {
+    padding: 13px;
+  }
+
+  .bo-hero {
+    padding-top: 19px;
+  }
+
+  .bo-table {
+    min-height: 345px;
+    padding: 16px 8px;
+  }
+
+  .bo-card {
+    flex-basis: 56px;
+    width: 56px;
+    height: 83px;
+  }
+
+  .bo-cards {
+    gap: 5px;
+    min-height: 88px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bo-card {
+    animation: none;
+  }
+}
+/* OJack — Nunito font */
+.black-orbit,
+.black-orbit * {
+    font-family: 'Nunito', sans-serif !important;
+}
+/* OJACK COMPACT LOWERCASE */
+.black-orbit,
+.black-orbit * {
+    text-transform: lowercase !important;
+}
+
+.black-orbit {
+    padding: 10px !important;
+}
+
+.bo-hero {
+    padding: 13px 0 9px !important;
+}
+
+.bo-hero-symbol {
+    margin-bottom: 7px !important;
+}
+
+.bo-hero h1 {
+    margin: 4px 0 2px !important;
+}
+
+.bo-wallet {
+    min-height: 48px !important;
+    padding: 8px 12px !important;
+}
+
+.bo-bet-panel {
+    margin-top: 9px !important;
+    padding: 10px !important;
+}
+
+.bo-bet-control {
+    margin-top: 7px !important;
+}
+
+.bo-bet-presets {
+    margin-top: 7px !important;
+}
+
+.bo-payout {
+    margin-top: 8px !important;
+    padding-top: 8px !important;
+}
+
+.bo-bet-note {
+    margin-top: 7px !important;
+}
+
+.bo-mode-section {
+    margin-top: 10px !important;
+}
+
+.bo-mode-card {
+    min-height: 49px !important;
+    margin-top: 5px !important;
+    padding: 7px 9px !important;
+}
+
+.bo-game {
+    padding-top: 8px !important;
+}
+
+.bo-game-intro {
+    margin: 11px 0 8px !important;
+}
+
+.bo-table {
+    min-height: 310px !important;
+    margin-top: 7px !important;
+    padding: 10px 8px !important;
+}
+
+.bo-player-area {
+    gap: 5px !important;
+}
+
+.bo-cards {
+    min-height: 88px !important;
+}
+
+.bo-actions {
+    margin-top: 9px !important;
+}
+
+.bo-result {
+    margin-top: 9px !important;
+    padding: 11px !important;
+}
+
+.bo-game-footer {
+    margin-top: 9px !important;
+}
+
+.bo-owner-screen {
+    padding-top: 30px !important;
+}
+/* OJACK BET PANEL ALIGNMENT */
+.bo-bet-note {
+    display: none !important;
+}
+
+.bo-payout {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 0 !important;
+}
+
+.bo-payout > div {
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+}
+
+.bo-payout > div:first-child {
+    text-align: center !important;
+}
+
+.bo-payout > div:last-child {
+    text-align: center !important;
+}
+/* BLACKORBIT SYMBOLS AND HERO SPACING */
+.bo-hero {
+    padding-top: 5px !important;
+    padding-bottom: 9px !important;
+}
+
+.bo-orbit-emblem {
+    margin-bottom: 5px !important;
+}
+
+.bo-eyebrow {
+    margin-top: 0 !important;
+}
+
+.bo-atmosphere span {
+    position: absolute;
+    color: rgba(244, 234, 255, .13) !important;
+    font-size: 27px;
+    pointer-events: none;
+}
+
+.bo-atmosphere span:nth-child(1) {
+    top: 17%;
+    left: 9%;
+}
+
+.bo-atmosphere span:nth-child(2) {
+    top: 31%;
+    right: 12%;
+    font-size: 34px;
+}
+
+.bo-atmosphere span:nth-child(3) {
+    top: 57%;
+    left: 15%;
+    font-size: 31px;
+}
+
+.bo-atmosphere span:nth-child(4) {
+    top: 72%;
+    right: 17%;
+    font-size: 25px;
+}
+/* star atmosphere and sharper typography */
+.bo-atmosphere {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.bo-atmosphere span {
+    position: absolute;
+    display: block;
+    color: rgba(244, 234, 255, .10) !important;
+    font-size: 76px !important;
+    font-weight: 400;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.bo-atmosphere span:nth-child(1)  { top: 5%; left: 4%; }
+.bo-atmosphere span:nth-child(2)  { top: 13%; right: 7%; font-size: 105px !important; }
+.bo-atmosphere span:nth-child(3)  { top: 27%; left: 24%; font-size: 48px !important; }
+.bo-atmosphere span:nth-child(4)  { top: 36%; right: 3%; }
+.bo-atmosphere span:nth-child(5)  { top: 47%; left: 8%; font-size: 110px !important; }
+.bo-atmosphere span:nth-child(6)  { top: 58%; right: 19%; font-size: 54px !important; }
+.bo-atmosphere span:nth-child(7)  { top: 68%; left: 39%; }
+.bo-atmosphere span:nth-child(8)  { top: 78%; right: 4%; font-size: 100px !important; }
+.bo-atmosphere span:nth-child(9)  { top: 88%; left: 13%; font-size: 55px !important; }
+.bo-atmosphere span:nth-child(10) { top: 21%; left: 65%; font-size: 42px !important; }
+.bo-atmosphere span:nth-child(11) { top: 73%; left: 72%; font-size: 48px !important; }
+.bo-atmosphere span:nth-child(12) { top: 93%; right: 36%; font-size: 65px !important; }
+
+.black-orbit {
+    font-family: 'Nunito', sans-serif !important;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+.black-orbit button,
+.black-orbit input,
+.black-orbit .bo-section-heading,
+.black-orbit .bo-wallet-label,
+.black-orbit .bo-payout span,
+.black-orbit .bo-payout strong,
+.black-orbit .bo-mode-copy,
+.black-orbit .bo-player-label,
+.black-orbit .bo-game-topline,
+.black-orbit .bo-result-title,
+.black-orbit .bo-result p {
+    font-weight: 600;
+    text-shadow: 0 0 .35px currentColor;
+}
+
+.black-orbit .bo-section-heading,
+.black-orbit .bo-wallet-label,
+.black-orbit .bo-payout span,
+.black-orbit .bo-player-label strong,
+.black-orbit .bo-game-topline,
+.black-orbit .bo-mode-copy small {
+    font-size: 10px;
+}
+
+.black-orbit .bo-payout strong,
+.black-orbit .bo-mode-copy strong {
+    font-size: 14px;
+}
+
+.black-orbit .bo-bet-value input {
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.black-orbit .bo-actions button,
+.black-orbit .bo-primary-button {
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.black-orbit .bo-hero h1 {
+    font-weight: 700;
+}
+
+/* MINIMAL ORBIT PATTERN */
+.black-orbit {
+    background-image:
+        radial-gradient(ellipse at 100% 12%,
+            transparent 0 105px,
+            rgba(244, 234, 255, .055) 106px 107px,
+            transparent 108px 130px,
+            rgba(244, 234, 255, .035) 131px 132px,
+            transparent 133px),
+        radial-gradient(ellipse at 0% 82%,
+            transparent 0 85px,
+            rgba(244, 234, 255, .045) 86px 87px,
+            transparent 88px 110px,
+            rgba(244, 234, 255, .03) 111px 112px,
+            transparent 113px),
+        linear-gradient(135deg,
+            rgba(255,255,255,.012),
+            transparent 45%,
+            rgba(255,255,255,.018));
+}
+
+/* Remove all floating symbols */
+.bo-atmosphere {
+    display: none !important;
+}
+
+/* Keep CHOOSE YOUR TABLE inside the panel */
+.bo-mode-section > .bo-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    gap: 6px;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.bo-mode-section > .bo-section-heading > span {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 9px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+}
+
+.bo-mode-section > .bo-section-heading > span:first-child {
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bo-mode-section > .bo-section-heading > span:last-child {
+    flex: 0 0 auto;
+}
+
+/* equal mode buttons */
+.bo-mode-section {
+    width: 100%;
+}
+
+.bo-mode-card {
+    width: 100%;
+    min-height: 58px !important;
+    height: 58px !important;
+    box-sizing: border-box;
+    padding: 10px 13px !important;
+    display: flex;
+    align-items: center;
+}
+
+.bo-mode-copy {
+    justify-content: center;
+    gap: 0 !important;
+}
+
+.bo-mode-copy strong {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: lowercase;
+}
+
+.bo-mode-card .bo-mode-icon {
+    flex: 0 0 36px;
+}
+
+
+/* FINAL BET AND HEADING SIZE ADJUSTMENTS */
+.black-orbit .bo-bet-value input {
+    font-size: 19px !important;
+}
+.black-orbit .bo-bet-control {
+    gap: 8px !important;
+}
+.black-orbit .bo-wallet-label,
+.black-orbit .bo-bet-panel > .bo-section-heading,
+.black-orbit .bo-mode-section > .bo-section-heading,
+.black-orbit .bo-mode-section > .bo-section-heading > span {
+    font-size: 10px !important;
+}
+/* ALIGN ONLY THREE SECTION LABELS WITH HERO TAGLINE */
+.black-orbit .bo-wallet-label,
+.black-orbit .bo-bet-panel > .bo-section-heading > span:first-child,
+.black-orbit .bo-mode-section > .bo-section-heading > span:first-child {
+    position: relative;
+    left: 20px;
+}
+/* MATCH THE THREE SECTION LABELS */
+.black-orbit .bo-wallet-label,
+.black-orbit .bo-bet-panel > .bo-section-heading > span:first-child,
+.black-orbit .bo-mode-section > .bo-section-heading > span:first-child {
+    position: relative;
+    left: 20px;
+    font-family: 'Nunito', sans-serif !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    letter-spacing: .35px !important;
+    color: var(--bo-muted) !important;
+    text-transform: lowercase !important;
+}
+/* PRECISE LEFT EDGE ALIGNMENT */
+.black-orbit .bo-wallet-label {
+    left: 0px !important;
+}
+
+.black-orbit .bo-bet-panel > .bo-section-heading > span:first-child {
+    left: 1px !important;
+}
+
+.black-orbit .bo-mode-section > .bo-section-heading > span:first-child {
+    left: 12px !important;
+}
+
+/* SYMMETRICAL PAYOUT COLUMNS */
+.black-orbit .bo-payout {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    box-sizing: border-box;
+}
+.black-orbit .bo-payout > div {
+    width: 100%;
+    min-width: 0;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+}
+/* COMPACT BOT GAME LAYOUT */
+.black-orbit .bo-game {
+    min-height: 0 !important;
+    padding-top: 4px !important;
+}
+.black-orbit .bo-game-intro {
+    margin: 6px 0 4px !important;
+}
+.black-orbit .bo-table {
+    min-height: 0 !important;
+    padding: 6px 8px !important;
+    justify-content: space-between !important;
+    gap: 5px !important;
+}
+.black-orbit .bo-player-area {
+    gap: 2px !important;
+}
+.black-orbit .bo-cards {
+    min-height: 78px !important;
+}
+.black-orbit .bo-table-divider {
+    margin: 2px 0 !important;
+}
+.black-orbit .bo-actions {
+    margin-top: 5px !important;
+}
+.black-orbit .bo-game-footer {
+    margin-top: 5px !important;
+}
+
+
+/* BLACKORBIT SEPARATE RESULT SCREEN */
+.black-orbit .bo-end-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 420px;
+    min-height: 100%;
+    margin: 0 auto;
+    padding: 28px 22px;
+    box-sizing: border-box;
+    text-align: center;
+}
+.black-orbit .bo-end-screen .bo-result-symbol {
+    margin-bottom: 17px;
+    font-size: 38px;
+}
+.black-orbit .bo-end-eyebrow {
+    color: var(--bo-muted);
+    font-size: 9px;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+}
+.black-orbit .bo-end-screen .bo-result-title {
+    margin-top: 0;
+    font-size: 21px;
+    letter-spacing: 2px;
+}
+.black-orbit .bo-end-message {
+    margin: 9px 0 0;
+    color: var(--bo-muted);
+    font-size: 12px;
+}
+.black-orbit .bo-end-screen .bo-result-score {
+    margin: 22px 0 30px;
+    font-size: 24px;
+}
+.black-orbit .bo-end-buttons {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 280px;
+}
+.black-orbit .bo-end-buttons .bo-primary-button {
+    width: 100%;
+}
+.black-orbit .bo-end-buttons .bo-text-button {
+    margin-top: 0;
+}
+.black-orbit .bo-end-buttons .bo-exit-button {
+    opacity: .7;
+}
+
+/* RESTORE RECTANGULAR CARDS */
+.black-orbit .bo-card {
+    width: 63px !important;
+    height: 92px !important;
+    flex-basis: 63px !important;
+    max-width: 63px !important;
+}
+@media (max-width: 600px) {
+    .black-orbit .bo-card {
+        width: 56px !important;
+        height: 83px !important;
+        flex-basis: 56px !important;
+        max-width: 56px !important;
+    }
+}
+/* SYMMETRIC TABLE LAYOUT */
+.black-orbit .bo-table{display:grid!important;grid-template-rows:minmax(0,1fr) 18px minmax(0,1fr)!important;flex:1 1 auto!important;min-height:320px!important;padding:14px 12px!important;gap:0!important;box-sizing:border-box!important}
+.black-orbit .bo-player-area{display:grid!important;grid-template-rows:22px minmax(92px,1fr)!important;gap:8px!important;min-height:0!important;padding:4px 0!important;align-items:stretch!important}
+.black-orbit .bo-you-area{grid-template-rows:minmax(92px,1fr) 22px!important}
+.black-orbit .bo-dealer-area .bo-player-label{grid-row:1!important}
+.black-orbit .bo-dealer-area .bo-cards{grid-row:2!important}
+.black-orbit .bo-you-area .bo-cards{grid-row:1!important}
+.black-orbit .bo-you-area .bo-player-label{grid-row:2!important}
+.black-orbit .bo-player-label{display:flex!important;align-items:center!important;width:100%!important;min-height:22px!important;margin:0!important}
+.black-orbit .bo-cards{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-height:92px!important;margin:0!important}
+.black-orbit .bo-table-divider{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:18px!important;margin:0!important;padding:0!important}
+.black-orbit .bo-actions{margin-top:10px!important}
+
+/* CENTERED TABLE AND NO SCROLL */
+.black-orbit .bo-game{height:100%!important;max-height:100%!important;min-height:0!important;overflow:hidden!important;box-sizing:border-box!important;padding-top:2px!important}
+.black-orbit .bo-game-topline{margin:2px 0!important;flex-shrink:0!important}
+.black-orbit .bo-table{flex:1 1 0!important;min-height:0!important;padding:5px 8px!important;grid-template-rows:minmax(0,1fr) 14px minmax(0,1fr)!important;gap:0!important}
+.black-orbit .bo-player-area{min-height:0!important;grid-template-rows:20px minmax(0,1fr)!important;gap:3px!important;padding:2px 0!important;justify-items:center!important}
+.black-orbit .bo-you-area{grid-template-rows:minmax(0,1fr) 20px!important}
+.black-orbit .bo-player-label{display:flex!important;justify-content:center!important;align-items:center!important;text-align:center!important;width:100%!important;margin:0 auto!important}
+.black-orbit .bo-cards{display:flex!important;justify-content:center!important;align-items:center!important;width:100%!important;min-height:0!important;margin:0 auto!important;gap:6px!important}
+.black-orbit .bo-table-divider{height:14px!important;min-height:14px!important}
+.black-orbit .bo-actions{margin-top:4px!important;flex-shrink:0!important}
+.black-orbit .bo-game-footer{margin-top:4px!important;flex-shrink:0!important}
+
+/* FORCE TRUE CENTER ALIGNMENT */
+.black-orbit .bo-table{display:grid!important;justify-items:center!important;align-items:stretch!important}
+.black-orbit .bo-player-area{width:100%!important;display:grid!important;justify-items:center!important;align-content:center!important;text-align:center!important}
+.black-orbit .bo-player-label{position:static!important;left:auto!important;right:auto!important;transform:none!important;justify-self:center!important;display:flex!important;flex-direction:row!important;justify-content:center!important;align-items:center!important;text-align:center!important;width:100%!important;margin-left:auto!important;margin-right:auto!important;padding:0!important}
+.black-orbit .bo-player-label>div{display:flex!important;justify-content:center!important;align-items:center!important;text-align:center!important}
+.black-orbit .bo-cards{position:static!important;left:auto!important;right:auto!important;transform:none!important;justify-self:center!important;display:flex!important;flex-direction:row!important;justify-content:center!important;align-items:center!important;width:100%!important;margin-left:auto!important;margin-right:auto!important;padding:0!important}
+.black-orbit .bo-cards .bo-card{flex-shrink:0!important}
+
+/* COMPACT RESULT SCREEN — NO SCROLL */
+.black-orbit .bo-end-screen{box-sizing:border-box!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:hidden!important;justify-content:center!important;padding:8px 12px!important;gap:0!important}
+.black-orbit .bo-end-screen .bo-result-symbol{margin:0 0 5px!important;font-size:32px!important;line-height:1.1!important}
+.black-orbit .bo-end-eyebrow{margin:0 0 5px!important;line-height:1.2!important}
+.black-orbit .bo-end-screen .bo-result-title{margin:0!important;line-height:1.2!important}
+.black-orbit .bo-end-message{margin:5px 0 0!important;line-height:1.3!important}
+.black-orbit .bo-end-screen .bo-result-score{margin:10px 0 12px!important;line-height:1.2!important}
+.black-orbit .bo-end-buttons{gap:6px!important;flex-shrink:0!important}
+.black-orbit .bo-end-buttons .bo-primary-button{min-height:40px!important}
+.black-orbit .bo-end-buttons .bo-text-button{margin:0!important}
+
+/* RESULT SCREEN TYPOGRAPHY */
+.black-orbit .bo-end-screen .bo-result-title {
+    font-size: 15px !important;
+    opacity: 0.55 !important;
+    letter-spacing: 1.5px !important;
+}
+.black-orbit .bo-end-screen .bo-end-eyebrow {
+    font-size: 14px !important;
+    letter-spacing: 2px !important;
+}
+.black-orbit .bo-end-screen .bo-result-amount { font-size: 15px !important; opacity: .55 !important; letter-spacing: 1.5px !important; margin-top: 4px !important; }
+
+.black-orbit .bo-end-screen .bo-result-title { color: #fff !important; font-size: 25px !important; font-weight: 800 !important; opacity: 1 !important; letter-spacing: 2px !important; }
+
+/* OWNER SCREEN - COMPACT LAYOUT */
+.black-orbit .bo-owner-screen {
+    padding-top: 30px !important;
+}
+.black-orbit .bo-owner-emblem {
+    margin-bottom: 10px !important;
+}
+.black-orbit .bo-owner-screen h2 {
+    margin: 5px 0 5px !important;
+    font-size: 23px !important;
+}
+.black-orbit .bo-owner-screen > p {
+    font-size: 13px !important;
+    line-height: 1.35 !important;
+}
+.black-orbit .bo-owner-bet {
+    gap: 5px !important;
+    margin: 12px 0 8px !important;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+}
+.black-orbit .bo-owner-bet > span {
+    font-size: 10px !important;
+}
+.black-orbit .bo-owner-bet strong {
+    font-size: 22px !important;
+}
+.black-orbit .bo-coming-soon {
+    margin-bottom: 10px !important;
+    font-size: 10px !important;
+}
+/* BLACKORBIT - CARD SLIDE ANIMATION */
+.black-orbit .bo-cards {
+    overflow: hidden !important;
+    min-width: 0 !important;
+}
+
+.black-orbit .bo-hand-track {
+    --bo-half-step: 31px;
+    --bo-negative-half-step: -31px;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    width: max-content !important;
+    flex: 0 0 auto !important;
+}
+
+.black-orbit .bo-hand-item {
+    flex: 0 0 auto !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+.black-orbit .bo-hand-track .bo-card {
+    animation: none !important;
+    flex-shrink: 0 !important;
+}
+
+.black-orbit .bo-hand-track-animating {
+    animation: bo-hand-slide 400ms cubic-bezier(.2,.75,.25,1) both !important;
+}
+
+.black-orbit .bo-hand-leaving {
+    animation: bo-card-leave 400ms ease both !important;
+}
+
+.black-orbit .bo-hand-entering {
+    animation: bo-card-enter 400ms ease both !important;
+}
+
+@keyframes bo-hand-slide {
+    from {
+        transform: translateX(var(--bo-half-step));
+    }
+    to {
+        transform: translateX(var(--bo-negative-half-step));
+    }
+}
+
+@keyframes bo-card-leave {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes bo-card-enter {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 380px) {
+    .black-orbit .bo-hand-track {
+        --bo-half-step: 28px;
+        --bo-negative-half-step: -28px;
+        gap: 4px !important;
+    }
+}
+/* PLAYER VS PLAYER */
+.black-orbit .bo-pvp-screen {
+  max-width: 390px;
+  padding-top: 22px !important;
+  padding-bottom: 18px !important;
+}
+
+.black-orbit .bo-pvp-error {
+  width: 100%;
+  margin: 10px 0;
+  text-align: center;
+}
+
+.black-orbit .bo-pvp-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 22px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--bo-line);
+  color: var(--bo-muted);
+  font-size: 10px;
+  letter-spacing: 1.3px;
+}
+
+.black-orbit .bo-pvp-list-heading button {
+  border: 0;
+  background: transparent;
+  color: var(--bo-accent);
+  font-size: 19px;
+  cursor: pointer;
+}
+
+.black-orbit .bo-pvp-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.black-orbit .bo-pvp-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  border: 1px solid var(--bo-line);
+  border-radius: 9px;
+  background: rgba(255,255,255,.035);
+}
+
+.black-orbit .bo-pvp-list-item > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+.black-orbit .bo-pvp-list-item strong {
+  color: var(--bo-light);
+  font-size: 16px;
+}
+
+.black-orbit .bo-pvp-list-item small {
+  color: var(--bo-muted);
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.black-orbit .bo-pvp-join {
+  min-width: 75px;
+  min-height: 34px;
+  border: 1px solid rgba(197,142,174,.6);
+  border-radius: 7px;
+  background: rgba(197,142,174,.16);
+  color: var(--bo-light);
+  font-size: 10px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.black-orbit .bo-pvp-join:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.black-orbit .bo-pvp-match {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.black-orbit .bo-pvp-match-top {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px;
+  border-top: 1px solid var(--bo-line);
+  border-bottom: 1px solid var(--bo-line);
+  color: var(--bo-muted);
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.black-orbit .bo-pvp-match-top strong {
+  color: var(--bo-light);
+}
+
+.black-orbit .bo-pvp-waiting-symbol {
+  margin-top: 24px;
+  color: var(--bo-accent);
+  font-size: 42px;
+}
+
+.black-orbit .bo-pvp-match h3 {
+  margin: 8px 0;
+  color: var(--bo-light);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.black-orbit .bo-pvp-match > p {
+  color: var(--bo-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.black-orbit .bo-pvp-hand {
+  width: 100%;
+  padding: 13px 0;
+}
+
+.black-orbit .bo-pvp-hand-label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  color: var(--bo-muted);
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.black-orbit .bo-pvp-hand-label strong {
+  color: var(--bo-light);
+}
+
+.black-orbit .bo-pvp-cards {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 92px;
+}
+
+.black-orbit .bo-pvp-turn {
+  margin: 12px 0 3px;
+  color: var(--bo-accent);
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  text-align: center;
+}
+
+.black-orbit .bo-pvp-finished {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 18px 8px;
+  text-align: center;
+}
+
+.black-orbit .bo-pvp-back {
+  margin-top: 18px;
+}
+

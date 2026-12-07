@@ -1,0 +1,327 @@
+﻿.dino-game {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 36px 10px 28px;
+  box-sizing: border-box;
+  background: #573D57;
+  color: #f4eaff;
+  font-family: inherit;
+  overflow: hidden;
+}
+
+.dino-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  margin-bottom: 12px;
+}
+
+.dino-back {
+  border: 0;
+  background: transparent;
+  color: #e9d9ff;
+  font-size: 28px;
+  cursor: pointer;
+  padding: 0 8px;
+}
+
+.dino-title {
+  position: absolute;
+  left: 50%;
+  top: -20px;
+  transform: translateX(-50%);
+  font-size: 14px;
+  letter-spacing: 2px;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+.dino-sparkle {
+  color: #C58EAE;
+  font-size: 20px;
+  padding: 0 8px;
+}
+
+.dino-stats {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 8px 9px;
+  color: #C58EAE;
+  font-size: 11px;
+  letter-spacing: 1px;
+  flex-shrink: 0;
+}
+
+.dino-canvas-wrap {
+  position: relative;
+  width: 100%;
+  flex: 0 0 auto;
+  aspect-ratio: 360 / 250;
+  overflow: hidden;
+  border-radius: 13px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.dino-canvas-wrap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dino-game-over {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(55, 39, 56, .78);
+  color: #F8EAF1;
+}
+
+.dino-over-title {
+  font-size: 17px;
+  letter-spacing: 1px;
+}
+
+.dino-over-score {
+  font-size: 12px;
+  color: #C58EAE;
+}
+
+.dino-game-over button,
+.dino-jump-button {
+  border: 1px solid rgba(197, 142, 174, .65);
+  border-radius: 20px;
+  background: rgba(183, 126, 159, .25);
+  color: #F8EAF1;
+  padding: 8px 20px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dino-hint {
+  text-align: center;
+  color: #C58EAE;
+  font-size: 10px;
+  letter-spacing: 1px;
+  margin-top: 12px;
+}
+
+.dino-jump-button {
+  margin: 12px auto 0;
+  min-width: 110px;
+}
+
+
+/* Cloud Run start screen */
+.dino-start-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: linear-gradient(
+    160deg,
+    rgba(87, 61, 87, .28),
+    rgba(102, 80, 106, .38)
+  );
+  pointer-events: none;
+  text-align: center;
+}
+
+.dino-start-cloud {
+  color: #E8C9DA;
+  font-size: 34px;
+  line-height: 1;
+  text-shadow: 0 0 18px rgba(197, 142, 174, .9);
+}
+
+.dino-start-title {
+  color: #F8EAF1;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-shadow: 0 0 15px rgba(197, 142, 174, .8);
+}
+
+.dino-start-subtitle {
+  color: #E0B5CC;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.dino-start-prompt {
+  margin-top: 10px;
+  padding: 9px 19px;
+  border: 1px solid rgba(197, 142, 174, .8);
+  border-radius: 20px;
+  color: #F8EAF1;
+  background: rgba(87, 61, 87, .65);
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  box-shadow: 0 0 18px rgba(197, 142, 174, .2);
+}
+
+/* Cloud Run outer background */
+.dino-game {
+  background: transparent !important;
+}
+
+.dino-start-button {
+  flex-shrink: 0;
+  display: block;
+  margin: 9px auto 0;
+  min-width: 130px;
+  padding: 9px 18px;
+  border: 1px solid rgba(197, 142, 174, .65);
+  border-radius: 22px;
+  background: rgba(87, 61, 87, .45);
+  color: #F8EAF1;
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 1.3px;
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(197, 142, 174, .15);
+}
+
+.dino-start-button:active {
+  transform: scale(.97);
+  background: rgba(183, 126, 159, .3);
+}
+
+/* Game over centered layout */
+.dino-game-over {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0;
+  text-align: center;
+  background: rgba(44, 35, 50, .72);
+}
+
+.dino-over-title {
+  width: 100%;
+  text-align: center;
+  font-size: 19px;
+  letter-spacing: 1.5px;
+  color: #F8EAF1;
+}
+
+.dino-over-score {
+  width: 100%;
+  text-align: center;
+  font-size: 13px;
+  color: #E0B5CC;
+}
+
+.dino-game-over button {
+  display: none !important;
+}
+
+/* Shared start and jump button position */
+.dino-jump-button {
+  display: block;
+  margin: 20px auto 0;
+  min-width: 145px;
+  min-height: 36px;
+  padding: 9px 18px;
+  box-sizing: border-box;
+}
+
+/* Cloudy Run subtitle */
+.dino-header {
+  position: relative;
+}
+
+.dino-subtitle {
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  transform: translateX(-50%);
+  color: #C58EAE;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 3px;
+  text-transform: lowercase;
+  white-space: nowrap;
+  opacity: .9;
+}
+
+
+
+
+/* ORun game palette */
+.dino-game {
+  background:
+  radial-gradient(circle at 50% 48%, rgba(107, 76, 111, .34), transparent 48%),
+  linear-gradient(145deg, #302638, #251f30) !important;
+}
+
+/* ORun soft pink theme */
+.dino-game {
+  background:
+    radial-gradient(circle at 50% 45%, rgba(228, 201, 223, .22), transparent 58%),
+    linear-gradient(145deg, #302638, #251f30) !important;
+}
+
+.dino-start-screen {
+  background:
+    radial-gradient(circle at 50% 45%, rgba(228, 201, 223, .3), transparent 65%),
+    linear-gradient(145deg, rgba(48, 38, 56, .72), rgba(37, 31, 48, .82)) !important;
+}
+
+.dino-game-over {
+  background: rgba(48, 38, 56, .78) !important;
+}
+
+.dino-start-prompt,
+.dino-start-button,
+.dino-jump-button,
+.dino-game-over button {
+  background: linear-gradient(135deg, #e4c9df 0%, rgb(169, 111, 145) 100%) !important;
+  border: 1px solid rgba(255, 235, 250, .65) !important;
+  color: #302638 !important;
+  box-shadow: 0 3px 14px rgba(169, 111, 145, .28);
+}
+
+.dino-start-prompt {
+  background: linear-gradient(135deg, #e4c9df 0%, rgb(169, 111, 145) 100%) !important;
+}
+
+.dino-start-button:active,
+.dino-jump-button:active,
+.dino-game-over button:active {
+  background: linear-gradient(135deg, rgb(169, 111, 145) 0%, #a36b91 100%) !important;
+  transform: scale(.97);
+}
+
+/* ORun button colors */
+.dino-start-button,
+.dino-jump-button,
+.dino-game-over button {
+  background: rgb(169, 111, 145) !important;
+  border-color: rgb(183, 126, 159) !important;
+  box-shadow: rgba(169, 111, 145, 0.16) 0px 5px 18px !important;
+}
+
+/* ORun white button text */
+.dino-start-button,
+.dino-jump-button,
+.dino-game-over button {
+  color: #fff !important;
+}

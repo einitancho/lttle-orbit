@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
+import StarPopping from './StarPopping';
+import Minesweeper from './Minesweeper';
+import DinoRunner from './DinoRunner';
+import BlackOrbit from './BlackOrbit';
 import './App.css';
+import { translateDOM } from './translations';
 
-const FEED_COOLDOWN = 2 * 60 * 60 * 1000;
-const WATER_COOLDOWN = 2 * 60 * 60 * 1000;
-const SLEEP_COOLDOWN = 6 * 60 * 60 * 1000;
+const FEED_COOLDOWN = 20 * 60 * 1000;
+const WATER_COOLDOWN = 20 * 60 * 1000;
+const SLEEP_COOLDOWN = 2 * 60 * 60 * 1000;
 const STICKER_PREFIX = '[[sticker]]';
 
 const phrases = {
@@ -53,6 +58,8 @@ function formatRemaining(milliseconds) {
 
 function App() {
   const [page, setPage] = useState('home');
+  const [balanceRefreshKey, setBalanceRefreshKey] = useState(0);
+  const [language, setLanguage] = useState(() => localStorage.getItem('little-orbit-language') || 'en');
   const [session, setSession] = useState(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -74,8 +81,10 @@ function App() {
   const [petMessage, setPetMessage] = useState('');
   const [moodlet, setMoodlet] = useState(null);
   const [isSleeping, setIsSleeping] = useState(false);
+  const [gameOutcome, setGameOutcome] = useState('');
 
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [phoneView, setPhoneView] = useState('chat');
   const [alarmTime, setAlarmTime] = useState('');
   const [alarmMessage, setAlarmMessage] = useState('');
   const [alarmRinging, setAlarmRinging] = useState(false);
@@ -85,12 +94,114 @@ function App() {
   const [lastSleptAt, setLastSleptAt] = useState(null);
 
   const audioContext = useRef(null);
+
+  /* ANIMATED CURSOR EFFECT */
+  useEffect(() => {
+    const cursor = document.createElement('div');
+    cursor.className = 'animated-star-pointer';
+    cursor.textContent = 'ෆ';
+    document.body.appendChild(cursor);
+
+    let releaseTimer;
+
+    const move = (event) => {
+      cursor.style.left = `${event.clientX}px`;
+      cursor.style.top = `${event.clientY}px`;
+      cursor.classList.add('is-visible');
+    };
+
+    const press = (event) => {
+      if (event.button !== 0) return;
+      clearTimeout(releaseTimer);
+      cursor.classList.remove('is-pressed');
+      void cursor.offsetWidth;
+      cursor.classList.add('is-pressed');
+    };
+
+    const release = () => {
+      clearTimeout(releaseTimer);
+      releaseTimer = window.setTimeout(() => {
+        cursor.classList.remove('is-pressed');
+      }, 420);
+    };
+
+    const leave = () => {
+      cursor.classList.remove('is-visible', 'is-pressed');
+      clearTimeout(releaseTimer);
+    };
+
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerdown', press);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', leave);
+    document.addEventListener('mouseleave', leave);
+
+    return () => {
+      clearTimeout(releaseTimer);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerdown', press);
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', leave);
+      document.removeEventListener('mouseleave', leave);
+      cursor.remove();
+    };
+  }, []);
+
+
+  useEffect(() => {
+    localStorage.setItem('little-orbit-language', language);
+
+    const root = document.querySelector('.app');
+    if (!root) return;
+
+    const applyTranslations = () => translateDOM(root, language);
+    applyTranslations();
+
+    const observer = new MutationObserver(applyTranslations);
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['placeholder', 'aria-label', 'title']
+    });
+
+    return () => observer.disconnect();
+  }, [language]);
+
+  useEffect(() => {
+    const unlockAudio = () => {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+
+      if (!audioContext.current) {
+        audioContext.current = new AudioContextClass();
+      }
+
+      if (audioContext.current.state === 'suspended') {
+        audioContext.current.resume().catch(console.error);
+      }
+    };
+
+    window.addEventListener('pointerdown', unlockAudio);
+    window.addEventListener('touchstart', unlockAudio, { passive: true });
+
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('touchstart', unlockAudio);
+    };
+  }, []);
   const lastAlarmTriggered = useRef('');
   const channelRef = useRef(null);
   const moodletTimer = useRef(null);
   const reactionTimer = useRef(null);
   const actionTimer = useRef(null);
   const userId = session?.user?.id;
+  const [messageClearVersion, setMessageClearVersion] = useState(0);
+  const messageClearKey = userId && world?.id ? `little-orbit-cleared-${userId}-${world.id}` : null;
+  const clearedAt = messageClearKey ? Number(window.localStorage.getItem(messageClearKey) || 0) : 0;
+  const visibleMessages = messages.filter((message) => new Date(message.created_at).getTime() > clearedAt);
+
 
   const now = currentTime.getTime();
 
@@ -127,6 +238,18 @@ function App() {
     setTimeout(() => playTone(880, 0.18), 110);
   };
 
+  const playPetSound = () => {
+    playTone(520, 0.08, 0.045);
+    setTimeout(() => playTone(780, 0.10, 0.05), 70);
+    setTimeout(() => playTone(660, 0.13, 0.045), 150);
+  };
+
+  const playSleepSound = () => {
+    playTone(523, 0.22, 0.045);
+    setTimeout(() => playTone(440, 0.28, 0.04), 210);
+    setTimeout(() => playTone(392, 0.42, 0.035), 470);
+  };
+
   const playReactionSound = (emoji) => {
     const sounds = {
       '♡': [880, 660],
@@ -141,8 +264,8 @@ function App() {
   };
 
   const playMessageSound = () => {
-    playTone(740, 0.10, 0.045);
-    setTimeout(() => playTone(980, 0.13, 0.045), 95);
+    playTone(740, 0.10, 0.13);
+    setTimeout(() => playTone(980, 0.13, 0.13), 95);
   };
 
   const showActionAnimation = (action) => {
@@ -186,6 +309,8 @@ function App() {
 
   useEffect(() => {
     let active = true;
+    const knownMessageIds = new Set();
+    let messagesInitialized = false;
 
     supabase.auth.getSession().then(({ data }) => {
       if (active) setSession(data.session);
@@ -253,6 +378,8 @@ function App() {
     if (!world?.id || !userId) return;
 
     let active = true;
+    const knownMessageIds = new Set();
+    let messagesInitialized = false;
 
     const channel = supabase.channel(`world-${world.id}`, {
       config: {
@@ -292,6 +419,8 @@ function App() {
         filter: `world_id=eq.${world.id}`,
       }, (payload) => {
         if (!active) return;
+        console.log('INCOMING MESSAGE EVENT:', payload.new);
+        console.log('AUDIO STATE:', audioContext.current?.state || 'not initialized');
 
         setMessages((previous) => {
           if (previous.some((item) => item.id === payload.new.id)) return previous;
@@ -318,7 +447,13 @@ function App() {
         showActionAnimation(payload.action);
         showMoodlet(payload.action, payload.moodlet);
 
-        if (payload.action !== 'sleep') playHappySound();
+        if (payload.action === 'pet') {
+          playPetSound();
+        } else if (payload.action === 'sleep') {
+          playSleepSound();
+        } else {
+          playHappySound();
+        }
       })
       .on('presence', { event: 'sync' }, () => {
         if (!active) return;
@@ -345,20 +480,32 @@ function App() {
         .from('messages')
         .select('*')
         .eq('world_id', world.id)
-        .order('created_at', { ascending: true })
+        .order('created_at', { ascending: false })
         .limit(100);
 
       if (!error && active) {
-        setMessages((previous) => {
-          const merged = [...previous];
+        const fetchedMessages = (data || []).reverse();
 
-          (data || []).forEach((item) => {
-            if (!merged.some((existing) => existing.id === item.id)) {
-              merged.push(item);
+        fetchedMessages.forEach((message) => {
+          const isNew = !knownMessageIds.has(message.id);
+
+          if (messagesInitialized && isNew && message.sender_id !== userId) {
+            if (message.content?.startsWith(STICKER_PREFIX)) {
+              playReactionSound(message.content.slice(STICKER_PREFIX.length));
+            } else {
+              playMessageSound();
             }
-          });
+          }
 
-          return merged.sort(
+          knownMessageIds.add(message.id);
+        });
+
+        messagesInitialized = true;
+
+        setMessages((previous) => {
+          const merged = new Map(previous.map((message) => [message.id, message]));
+          fetchedMessages.forEach((message) => merged.set(message.id, message));
+          return [...merged.values()].sort(
             (a, b) => new Date(a.created_at) - new Date(b.created_at)
           );
         });
@@ -367,8 +514,11 @@ function App() {
 
     loadMessages();
 
+    const messagesTimer = setInterval(loadMessages, 2000);
+
     return () => {
       active = false;
+      clearInterval(messagesTimer);
 
       if (moodletTimer.current) clearTimeout(moodletTimer.current);
       if (reactionTimer.current) clearTimeout(reactionTimer.current);
@@ -513,27 +663,53 @@ function App() {
         },
       });
 
-      if (action !== 'sleep') playHappySound();
+      if (action === 'pet') {
+        playPetSound();
+      } else if (action === 'sleep') {
+        playSleepSound();
+      } else {
+        playHappySound();
+      }
     } catch (error) {
       setErrorMessage(error.message);
     }
   };
 
+  const playSentMessageSound = () => {
+    playTone(520, 0.055, 0.025);
+  };
   const sendMessage = async (event) => {
     event.preventDefault();
 
-    if (!messageText.trim()) return;
+    const content = messageText.trim();
+    if (!content) return;
 
-    const { error } = await supabase.rpc('send_world_message', {
-      p_content: messageText.trim(),
-    });
+    setErrorMessage('');
 
-    if (error) {
-      setErrorMessage(error.message);
-      return;
+    try {
+      const { data, error } = await supabase.rpc('send_world_message', {
+        p_content: content,
+      });
+
+      console.log('SEND MESSAGE:', { data, error });
+
+      if (error) {
+        setErrorMessage(error.message);
+        console.error('SEND ERROR:', error);
+        return;
+      }
+
+      if (!data) {
+        setErrorMessage('Message was not returned by the server.');
+        return;
+      }
+
+      playSentMessageSound();
+      setMessageText('');
+    } catch (error) {
+      console.error('SEND EXCEPTION:', error);
+      setErrorMessage(error.message || String(error));
     }
-
-    setMessageText('');
   };
 
   const sendReaction = async (emoji) => {
@@ -583,14 +759,62 @@ function App() {
 
   const canAct = ownersCount === 2 && !alarmRinging;
 
+
+  const handleGameEvent = (outcome) => {
+    if (outcome === 'ready') {
+      setGameOutcome('');
+      setMoodlet(null);
+      setPetMessage('');
+      return;
+    }
+
+    if (outcome === 'lost') {
+      setGameOutcome('lost');
+      setPetMessage('B-B-BRR!!');
+      showMoodlet('pet', 'EEK!!');
+      playTone(260, 0.22, 0.08);
+      return;
+    }
+
+    if (outcome === 'won') {
+      const praises = [
+        'WOOHOO!!',
+        'WHEEE!!',
+        'YIPPEE!!',
+        'WHOOP!!',
+        'YAHOO!!',
+      ];
+
+      setGameOutcome('won');
+      setPetMessage(praises[Math.floor(Math.random() * praises.length)]);
+      showMoodlet('pet', 'YAAAY!!');
+      playHappySound();
+    }
+  };
+  const handleCalmCloudy = () => {
+    if (gameOutcome !== 'lost' || alarmRinging) return;
+
+    if (moodletTimer.current) {
+      clearTimeout(moodletTimer.current);
+      moodletTimer.current = null;
+    }
+
+    setGameOutcome('');
+    setMoodlet(null);
+    setPetMessage('You calmed Cloudy!');
+    playHappySound();
+  };
   const petFace = alarmRinging
     ? '૮ ˶ •́ !!! •̀ ˶ ა'
-    : isSleeping
-      ? '૮ ˶˘ ᵕ ˘˶ ა'
-      : ownersCount < 2
-        ? '૮ ˶ •́ - •̀ ˶ ა'
-        : '૮ ˶ •́ ᵕ •̀ ˶ ა';
-
+    : gameOutcome === 'lost'
+      ? '૮ ˶ •́ д •̀ ˶ ა'
+      : gameOutcome === 'won'
+        ? '૮ ˶ •́ * •̀ ˶ ა'
+        : isSleeping
+          ? '૮ ˶˘ ᵕ ˘˶ ა'
+          : ownersCount < 2
+            ? '૮ ˶ •́ - •̀ ˶ ა'
+            : '૮ ˶ •́ ᵕ •̀ ˶ ა';
   const bubbleFace = alarmRinging
     ? '!'
     : isSleeping
@@ -611,11 +835,12 @@ function App() {
           little <span>orbit.</span>
         </button>
 
-        <div className="topbar-note">A WORLD FOR TWO</div>
+        
+        <button type="button" className="language-toggle" onClick={() => setLanguage(value => value === "en" ? "ru" : "en")}>{language.toUpperCase()}</button>
 
         {session && (
           <button className="back-button signout-button" onClick={signOut}>
-            Sign out
+            sign out
           </button>
         )}
       </header>
@@ -749,53 +974,67 @@ function App() {
           </div>
 
           <div className="pet-tools-layout">
-            <section className="clock-panel alarm-panel">
-              <p className="eyebrow">LOCAL TIME</p>
-              <div className="clock-display">{timeText}</div>
+            <div className="left-tools-column">
+              <section className="clock-panel alarm-panel">
+                <p className="eyebrow">LOCAL TIME</p>
+                <div className="clock-display">{timeText}</div>
 
-              <div className="alarm-box">
-                <label htmlFor="alarm-time">Set a little alarm</label>
+                <div className="alarm-box">
+                  <label htmlFor="alarm-time">Set a little alarm</label>
 
-                <input
-                  id="alarm-time"
-                  type="time"
-                  value={alarmTime}
-                  onChange={(event) => setAlarmTime(event.target.value)}
-                />
+                  <input
+                    id="alarm-time"
+                    type="time"
+                    value={alarmTime}
+                    onChange={(event) => setAlarmTime(event.target.value)}
+                  />
 
-                <button className="primary-button" onClick={setAlarm}>
-                  Set alarm
-                </button>
-
-                {alarmTime && !alarmRinging && (
-                  <button className="secondary-button" onClick={clearAlarm}>
-                    Cancel alarm
+                  <button className="primary-button" onClick={setAlarm}>
+                    set alarm
                   </button>
-                )}
 
-                {alarmRinging && (
-                  <button className="primary-button" onClick={stopAlarm}>
-                    Stop alarm
-                  </button>
-                )}
+                  {alarmTime && !alarmRinging && (
+                    <button className="secondary-button" onClick={clearAlarm}>
+                      Cancel alarm
+                    </button>
+                  )}
 
-                {alarmMessage && (
-                  <p className={alarmRinging ? 'alarm-ringing' : 'alarm-message'}>
-                    {alarmMessage}
-                  </p>
-                )}
-              </div>
-            </section>
+                  {alarmRinging && (
+                    <button className="primary-button" onClick={stopAlarm}>
+                      Stop alarm
+                    </button>
+                  )}
+
+                  {alarmMessage && (
+                    <p className={alarmRinging ? 'alarm-ringing' : 'alarm-message'}>
+                      {alarmMessage}
+                    </p>
+                  )}
+                </div>
+              </section>
+
+              <StarPopping worldId={world.id} userId={userId} balanceRefreshKey={balanceRefreshKey} />
+            </div>
 
             <section className={`pet-room ${ownersCount < 2 ? 'lonely-room' : ''}`}>
               <div className="room-stars">✦　·　✧　·　✦</div>
 
               <div className={`pet-container ${actionAnimation ? `action-${actionAnimation}` : ''}`}>
-                <div className={`pet-reaction-bubble ${alarmRinging ? 'alarm-bubble' : ''}`}>
-                  <span>{bubbleFace}</span>
-                </div>
 
-                <div className={`pet ${isSleeping ? 'sleeping' : ownersCount < 2 ? 'sad-pet' : ''} ${alarmRinging ? 'alarmed-pet' : ''}`}>
+                <div
+                  className={`pet ${isSleeping ? 'sleeping' : ownersCount < 2 ? 'sad-pet' : ''} ${alarmRinging ? 'alarmed-pet' : ''}`}
+                  onClick={handleCalmCloudy}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      handleCalmCloudy();
+                    }
+                  }}
+                  role={gameOutcome === 'lost' ? 'button' : undefined}
+                  tabIndex={gameOutcome === 'lost' ? 0 : undefined}
+                  aria-label={gameOutcome === 'lost' ? 'Calm Cloudy' : undefined}
+                  style={{ cursor: gameOutcome === 'lost' ? 'pointer' : 'default' }}
+                >
                   {petFace}
                 </div>
 
@@ -806,7 +1045,7 @@ function App() {
                 )}
               </div>
 
-              <h2>Cloudlet</h2>
+              <h2>Cloudy</h2>
 
               <p className="pet-subtitle">
                 {alarmRinging
@@ -838,7 +1077,7 @@ function App() {
                     disabled={!canAct || role !== 'owner1' || feedRemaining > 0}
                     onClick={() => performAction('feed')}
                   >
-                    <span>♡</span> Feed
+                    <span>♡</span> feed
                     {feedRemaining > 0 && <small>{formatRemaining(feedRemaining)}</small>}
                   </button>
 
@@ -846,14 +1085,14 @@ function App() {
                     disabled={!canAct || !['owner1', 'owner2'].includes(role)}
                     onClick={() => performAction('pet')}
                   >
-                    <span>✧</span> Pet
+                    <span>✧</span> pet
                   </button>
 
                   <button
                     disabled={!canAct || role !== 'owner2' || waterRemaining > 0}
                     onClick={() => performAction('water')}
                   >
-                    <span>○</span> Give water
+                    <span>○</span> give water
                     {waterRemaining > 0 && <small>{formatRemaining(waterRemaining)}</small>}
                   </button>
 
@@ -861,10 +1100,11 @@ function App() {
                     disabled={!canAct || role !== 'owner2' || sleepRemaining > 0}
                     onClick={() => performAction('sleep')}
                   >
-                    <span>☾</span> Put to sleep
+                    <span>☾</span> put to sleep
                     {sleepRemaining > 0 && <small>{formatRemaining(sleepRemaining)}</small>}
                   </button>
                 </div>
+<div className="interaction-stars">✦　·　✧　·　✦</div>
 
                 {!canAct && <p className="locked-message">Waiting for the other owner to join.</p>}
                 {errorMessage && <p className="feedback-message error-message">{errorMessage}</p>}
@@ -876,22 +1116,38 @@ function App() {
                 <div className="phone-camera" />
 
                 <div className="phone-screen">
+                  <div className={`phone-chat-view ${phoneView === 'chat' ? 'is-active' : ''}`}>
+                    <>
                   <header className="phone-header">
                     <span className="phone-header-symbol">♡</span>
-                    <div>
+                    <div className="phone-person-info">
                       <strong>Your person</strong>
+                      <span className="phone-online">●</span>
                       <small>little orbit messages</small>
                     </div>
-                    <span className="phone-online">●</span>
+                    <button
+                      type="button"
+                      className="phone-clear-button"
+                      title="Clear my chat"
+                      aria-label="Clear messages on my side"
+                      disabled={!messageClearKey}
+                      onClick={() => {
+                        if (!messageClearKey || !window.confirm("Clear your message history? The other person will still see everything.")) return;
+                        window.localStorage.setItem(messageClearKey, String(Date.now()));
+                        setMessageClearVersion((value) => value + 1);
+                      }}
+                    >
+                      ×
+                    </button>
                   </header>
 
                   <div className="phone-date">A LITTLE NOTE BETWEEN TWO WORLDS</div>
 
                   <div className="messages-list">
-                    {messages.length === 0 ? (
+                    {visibleMessages.length === 0 ? (
                       <p className="empty-messages">Your little messages will appear here.</p>
                     ) : (
-                      messages.map((message) => {
+                      visibleMessages.map((message) => {
                         const isSticker = message.content?.startsWith(STICKER_PREFIX);
                         const sticker = isSticker
                           ? message.content.slice(STICKER_PREFIX.length)
@@ -949,6 +1205,74 @@ function App() {
                   )}
 
                   <p className="reaction-hint">A tiny sound for your person.</p>
+                    </>
+                  </div>
+                  <div className={`phone-home-screen ${phoneView === 'home' ? 'is-active' : ''}`}>
+
+                      <div className="phone-home-clock">
+                        {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                      <div className="phone-home-date">
+                        {currentTime.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
+                      </div>
+
+                      <div className="phone-app-grid">
+                        <button
+                          type="button"
+                          className="phone-app-icon"
+                          onClick={() => setPhoneView('chat')}
+                          aria-label="Open OMess"
+                        >
+                          <span className="phone-app-glyph">✺</span>
+                          <span className="phone-app-name">OMess</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="phone-app-icon obom-app-icon"
+                          onClick={() => setPhoneView('minesweeper')}
+                          aria-label="Open OBom"
+                        >
+                          <span className="phone-app-glyph">◉</span>
+                          <span className="phone-app-name">OBom</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="phone-app-icon cloud-app-icon"
+                          onClick={() => setPhoneView('cloudrunner')}
+                          aria-label="Open ORun"
+                        >
+                          <span className="phone-app-glyph">☁</span>
+                          <span className="phone-app-name">ORun</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="phone-app-icon"
+                          onClick={() => setPhoneView('blackorbit')}
+                          aria-label="Open OJack"
+                        >
+                          <span className="phone-app-glyph">♠</span>
+                          <span className="phone-app-name">OJack</span>
+                        </button>
+                      </div>
+                  </div>
+
+                  <div className={`phone-minesweeper-view ${phoneView === 'minesweeper' ? 'is-active' : ''}`}>
+                    <Minesweeper onHome={() => setPhoneView('home')} onGameEvent={handleGameEvent} />
+                  </div>
+                  <div className={`phone-cloud-runner-view ${phoneView === 'cloudrunner' ? 'is-active' : ''}`}>
+                    <DinoRunner onHome={() => setPhoneView('home')} />
+                  </div>
+
+                  <div className={`phone-black-orbit-view ${phoneView === 'blackorbit' ? 'is-active' : ''}`}>
+                    <BlackOrbit onHome={() => setPhoneView('home')} onBalanceUpdate={() => setBalanceRefreshKey((key) => key + 1)} />
+                  </div>
+
+                  <button
+                    type="button"
+                    className="phone-home-indicator"
+                    onClick={() => setPhoneView('home')}
+                    aria-label="Go to home screen"
+                  />
                 </div>
               </section>
 
@@ -968,3 +1292,14 @@ function App() {
 }
 
 export default App;
+
+
+
+
+
+
+
+
+
+
+
