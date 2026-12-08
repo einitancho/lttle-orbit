@@ -2063,3 +2063,7 @@ html body [contenteditable="true"] {
   width: clamp(225px, 24vw, 305px) !important;
   height: auto !important;
 }
+
+
+/* OSnake phone app */
+@import './Snake.css';

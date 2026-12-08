@@ -1,10 +1,11 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import StarPopping from './StarPopping';
 import { CosmicPixelBackground, CloudyPixelCharacter, PixelIcon } from './PixelArt';
 import Minesweeper from './Minesweeper';
 import DinoRunner from './DinoRunner';
 import BlackOrbit from './BlackOrbit';
+import Snake from './Snake';
 import './App.css';
 import { translateDOM } from './translations';
 
@@ -1303,6 +1304,27 @@ function App() {
                         </span>
                         <span className="phone-app-name">OJack</span>
                       </button>
+                      <button
+                        type="button"
+                        className="phone-app-icon snake-app-icon"
+                        onClick={() => setPhoneView('snake')}
+                        aria-label="Open OSnake"
+                      >
+                        <span className="phone-app-glyph snake-app-glyph">
+                          <svg viewBox="0 0 32 32" width="26" height="26" shapeRendering="crispEdges" aria-hidden="true">
+                            <rect x="5" y="5" width="6" height="6" fill="#b9e5a9" />
+                            <rect x="11" y="5" width="6" height="6" fill="#b9e5a9" />
+                            <rect x="17" y="5" width="6" height="6" fill="#b9e5a9" />
+                            <rect x="17" y="11" width="6" height="6" fill="#b9e5a9" />
+                            <rect x="17" y="17" width="6" height="6" fill="#b9e5a9" />
+                            <rect x="11" y="17" width="6" height="6" fill="#b9e5a9" />
+                            <rect x="5" y="17" width="6" height="6" fill="#b9e5a9" />
+                            <rect x="5" y="23" width="6" height="4" fill="#b9e5a9" />
+                            <rect x="19" y="7" width="2" height="2" fill="#302638" />
+                          </svg>
+                        </span>
+                        <span className="phone-app-name">OSnake</span>
+                      </button>
                     </div>
                   </div>
 
@@ -1318,7 +1340,10 @@ function App() {
                     <BlackOrbit onHome={() => setPhoneView('home')} onBalanceUpdate={() => setBalanceRefreshKey((key) => key + 1)} />
                   </div>
 
-                  <button
+                                    <div className={`phone-snake-view ${phoneView === 'snake' ? 'is-active' : ''}`}>
+                    <Snake active={phoneView === 'snake'} onHome={() => setPhoneView('home')} />
+                  </div>
+<button
                     type="button"
                     className="phone-home-indicator"
                     onClick={() => setPhoneView('home')}
