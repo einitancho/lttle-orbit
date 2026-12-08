@@ -145,6 +145,12 @@ export default function Snake({ onHome, active = false }) {
     if (!active) return;
 
     const handleKey = (event) => {
+      if (isExpanded && event.key === 'Enter') {
+        if (event.target instanceof Element && event.target.closest('button')) return;
+        event.preventDefault();
+        startGame();
+        return;
+      }
       const keys = {
         ArrowUp: { x: 0, y: -1 },
         w: { x: 0, y: -1 },
@@ -169,7 +175,7 @@ export default function Snake({ onHome, active = false }) {
     window.addEventListener('keydown', handleKey);
 
     return () => window.removeEventListener('keydown', handleKey);
-  }, [active, running, over]);
+  }, [active, running, over, isExpanded]);
 
   useEffect(() => {
     if (!active || !running || over) return;
