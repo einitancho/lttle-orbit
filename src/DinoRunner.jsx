@@ -303,6 +303,7 @@ export default function DinoRunner({ onHome }) {
 
   useEffect(() => {
     const handleKey = (e) => {
+      if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
       if (e.code === 'Space' || e.code === 'ArrowUp') {
         e.preventDefault();
         if (over) restart();
