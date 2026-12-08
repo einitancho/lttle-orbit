@@ -39,7 +39,23 @@ function score(cards) {
   return total;
 }
 
-function PlayingCard({ card }) {
+function PlayingCard({ card, hidden = false }) {
+  if (hidden) {
+    return (
+      <div className="bo-card bo-card-back" style={{
+        background: "linear-gradient(145deg, #573d57, #302238)",
+        border: "2px solid #c58eae",
+        borderRadius: "9px",
+        display: "grid",
+        placeItems: "center",
+        color: "#eee0ec",
+        fontSize: "27px"
+      }}>
+        ✧
+      </div>
+    );
+  }
+
   return (
     <div className={`bo-card bo-card-${card.color}`}>
       <div className="bo-card-corner">
@@ -365,10 +381,10 @@ export default function BlackOrbitPVP({ bet, balance, onBack, onBalanceUpdate })
               <section className="bo-pvp-hand">
                 <div className="bo-pvp-hand-label">
                   <span>OPPONENT</span>
-                  <strong>{score(opponentCards)} {opponentStood ? '· STAND' : ''}</strong>
+                  <strong>{opponentStood ? 'STAND' : 'HIDDEN'}</strong>
                 </div>
                 <div className="bo-pvp-cards">
-                  {opponentCards.map(card => <PlayingCard key={card.id} card={card} />)}
+                  {opponentCards.map(card => <PlayingCard key={card.id} card={card} hidden />)}
                 </div>
               </section>
 
