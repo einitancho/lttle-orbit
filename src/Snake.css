@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap');
+
 .phone-snake-view {
   position: absolute !important;
   inset: 0 !important;
@@ -16,7 +17,11 @@
   scrollbar-width: none;
   isolation: isolate;
 }
-.phone-snake-view::-webkit-scrollbar { display: none; }
+
+.phone-snake-view::-webkit-scrollbar {
+  display: none;
+}
+
 .phone-snake-view.is-active {
   z-index: 6;
   opacity: 1;
@@ -24,139 +29,197 @@
   pointer-events: auto;
   transform: translateX(0);
 }
+
 .phone-snake-view.is-active > * {
   width: 100%;
   height: 100%;
   min-height: 0;
 }
+
 .phone-snake-app {
   --snake-text: #f7edff;
+
   position: relative;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
   min-height: 0;
-  padding: 14px 16px 16px;
+  padding: 12px 15px 12px;
   overflow: hidden;
+
   color: var(--snake-text);
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: 'Pixelify Sans', monospace;
+
   display: flex;
   flex-direction: column;
   align-items: center;
+
   background:
     radial-gradient(ellipse at 50% 25%, rgba(147,100,160,.24), transparent 58%),
     radial-gradient(ellipse at 10% 85%, rgba(197,142,174,.13), transparent 48%),
-    linear-gradient(160deg,#292034,#211827 55%,#191522);
+    linear-gradient(160deg, #292034, #211827 55%, #191522);
 }
+
 .phone-snake-app::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: .48;
+
   background-image:
-    radial-gradient(2px 2px at 12% 13%,#f5dfff 50%,transparent 100%),
-    radial-gradient(2px 2px at 83% 9%,#e8c8f5 50%,transparent 100%),
-    radial-gradient(2px 2px at 72% 38%,#f5dfff 50%,transparent 100%),
-    radial-gradient(2px 2px at 18% 63%,#d7b4ee 50%,transparent 100%),
-    radial-gradient(2px 2px at 91% 78%,#f5dfff 50%,transparent 100%);
+    radial-gradient(2px 2px at 12% 13%, #f5dfff 50%, transparent 100%),
+    radial-gradient(2px 2px at 83% 9%, #e8c8f5 50%, transparent 100%),
+    radial-gradient(2px 2px at 72% 38%, #f5dfff 50%, transparent 100%),
+    radial-gradient(2px 2px at 18% 63%, #d7b4ee 50%, transparent 100%),
+    radial-gradient(2px 2px at 91% 78%, #f5dfff 50%, transparent 100%);
+
   background-size: 190px 190px;
   animation: snake-star-drift 24s linear infinite;
 }
-.snake-header,.snake-stats,.snake-board-wrap,.snake-hint,.snake-controls {
+
+.snake-header,
+.snake-stats,
+.snake-board-wrap,
+.snake-hint,
+.snake-controls {
   position: relative;
   z-index: 1;
   flex-shrink: 0;
 }
+
 .snake-header {
   width: 100%;
-  min-height: 39px;
+  min-height: 38px;
   display: flex;
   align-items: center;
   gap: 11px;
-  margin-bottom: 12px;
+  margin-bottom: 9px;
 }
+
 .snake-back {
   display: grid;
   place-items: center;
-  width: 35px;
-  height: 35px;
-  border: 1px solid rgba(230,190,226,.22);
-  border-radius: 10px;
-  background: linear-gradient(145deg,rgba(255,255,255,.11),rgba(255,255,255,.035));
-  color: #f4eaff;
-  font-size: 27px;
+  width: 58px;
+  min-width: 58px;
+  height: 29px;
+
+  border: 1px solid rgba(225,190,225,.3);
+  border-radius: 9px;
+
+  background: linear-gradient(145deg, #c58eae, #a96f91);
+  color: #fff3fa;
+
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+
   cursor: pointer;
-  box-shadow: 0 3px 10px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.1);
+  box-shadow: 0 3px 9px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.25);
 }
+
+.snake-back:active {
+  transform: translateY(1px);
+  filter: brightness(.92);
+}
+
+.snake-heading {
+  min-width: 0;
+}
+
 .snake-title {
   color: #f8eaff;
-  font-size: 17px;
-  font-weight: 900;
-  letter-spacing: 2.5px;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  line-height: 1.05;
   text-shadow: 0 0 14px rgba(217,154,191,.42);
 }
+
 .snake-subtitle {
   color: #bda9c9;
-  font-size: 9px;
-  letter-spacing: 1.6px;
+  font-size: 11px;
+  letter-spacing: 1px;
   margin-top: 3px;
 }
+
 .snake-header-mark {
   margin-left: auto;
   color: #dba9d0;
-  font-size: 22px;
+  font-size: 23px;
   text-shadow: 0 0 12px rgba(217,154,191,.65);
   animation: snake-mark-glow 2.5s ease-in-out infinite;
 }
+
 .snake-stats {
   width: 100%;
   display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 9px;
 }
+
 .snake-stat {
-  flex: 1;
-  min-width: 0;
-  padding: 8px 11px;
+  width: 82px;
+  min-width: 82px;
+  max-width: 82px;
+  padding: 5px 7px;
+  box-sizing: border-box;
+
   border: 1px solid rgba(220,184,220,.2);
   border-radius: 10px;
-  background: linear-gradient(145deg,rgba(91,66,103,.58),rgba(49,37,61,.72));
+
+  background: linear-gradient(145deg, rgba(91,66,103,.58), rgba(49,37,61,.72));
+
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 3px;
-  box-shadow: inset 0 1px rgba(255,255,255,.07),0 4px 12px rgba(0,0,0,.14);
+
+  box-shadow: inset 0 1px rgba(255,255,255,.07), 0 4px 12px rgba(0,0,0,.14);
 }
+
 .snake-stat span {
   color: #c6adce;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 1.6px;
+  letter-spacing: 1px;
 }
+
 .snake-stat strong {
   color: #f8eaff;
-  font-size: 19px;
+  font-size: 22px;
   letter-spacing: 2px;
-  font-weight: 900;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
 .snake-board-wrap {
   position: relative;
+
   width: auto;
-  height: min(52%,420px);
+  height: min(56%, 430px);
   max-width: 100%;
-  max-height: 420px;
+  max-height: 430px;
   aspect-ratio: 16 / 20;
+
   flex: 0 1 auto;
   min-height: 0;
   padding: 6px;
   box-sizing: border-box;
+
   border: 2px solid #87688c;
   border-radius: 9px;
-  background: linear-gradient(145deg,#34283d,#201a2a);
-  box-shadow: 0 0 0 3px rgba(197,142,174,.09),0 0 22px rgba(197,142,174,.17),0 12px 28px rgba(0,0,0,.3);
+
+  background: linear-gradient(145deg, #34283d, #201a2a);
+
+  box-shadow:
+    0 0 0 3px rgba(197,142,174,.09),
+    0 0 22px rgba(197,142,174,.17),
+    0 12px 28px rgba(0,0,0,.3);
 }
+
 .snake-board {
   width: 100%;
   height: 100%;
@@ -166,27 +229,40 @@
   overflow: hidden;
   image-rendering: pixelated;
 }
+
 .snake-cell {
   min-width: 0;
   min-height: 0;
   background: rgba(220,190,230,.035);
   border-radius: 1px;
 }
+
 .snake-cell.is-snake {
-  background: linear-gradient(135deg,#b9dda9,#83b991);
+  background: linear-gradient(135deg, #b9dda9, #83b991);
   border-radius: 2px;
-  box-shadow: inset -2px -2px rgba(42,91,67,.3),inset 1px 1px rgba(255,255,255,.25),0 0 5px rgba(156,206,155,.25);
+  box-shadow:
+    inset -2px -2px rgba(42,91,67,.3),
+    inset 1px 1px rgba(255,255,255,.25),
+    0 0 5px rgba(156,206,155,.25);
 }
+
 .snake-cell.is-head {
-  background: linear-gradient(135deg,#e5f5c9,#b9dda9);
-  box-shadow: inset -2px -2px rgba(42,91,67,.3),inset 1px 1px rgba(255,255,255,.4),0 0 9px rgba(212,239,189,.5);
+  background: linear-gradient(135deg, #e5f5c9, #b9dda9);
+  box-shadow:
+    inset -2px -2px rgba(42,91,67,.3),
+    inset 1px 1px rgba(255,255,255,.4),
+    0 0 9px rgba(212,239,189,.5);
 }
+
 .snake-cell.is-food {
   background: #efaed0;
   border-radius: 3px;
-  box-shadow: 0 0 7px rgba(239,174,208,.85),0 0 15px rgba(239,174,208,.4);
+  box-shadow:
+    0 0 7px rgba(239,174,208,.85),
+    0 0 15px rgba(239,174,208,.4);
   animation: snake-food-pop .8s steps(2,end) infinite;
 }
+
 .snake-overlay {
   position: absolute;
   inset: 6px;
@@ -195,6 +271,7 @@
   background: rgba(23,18,32,.78);
   backdrop-filter: blur(5px);
 }
+
 .snake-overlay-card {
   display: flex;
   flex-direction: column;
@@ -204,370 +281,656 @@
   padding: 16px 12px;
   animation: snake-card-in .35s ease both;
 }
+
 .snake-overlay-icon {
   color: #e0a9ce;
   font-size: 30px;
   text-shadow: 0 0 16px rgba(217,154,191,.7);
 }
+
 .snake-overlay-card strong {
   color: #f8eaff;
-  font-size: 16px;
-  font-weight: 900;
+  font-size: 20px;
+  font-weight: 700;
   letter-spacing: 2px;
 }
+
 .snake-overlay-card span {
   color: #cbb8d4;
-  font-size: 11px;
+  font-size: 12px;
 }
+
 .snake-overlay-card button {
   margin-top: 5px;
-  padding: 11px 22px;
+  padding: 9px 18px;
+
   border: 1px solid rgba(255,255,255,.25);
   border-radius: 8px;
-  background: linear-gradient(145deg,#e1afd0,#bd83ad);
+
+  background: linear-gradient(145deg, #e1afd0, #bd83ad);
   color: #342238;
-  font-weight: 900;
-  font-size: 10px;
-  letter-spacing: 1.4px;
+
+  font-family: 'Pixelify Sans', monospace;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 1px;
+
   cursor: pointer;
-  box-shadow: 0 4px 0 #805775,0 7px 16px rgba(0,0,0,.25);
+  box-shadow: 0 4px 0 #805775, 0 7px 16px rgba(0,0,0,.25);
 }
+
 .snake-hint {
-  margin-top: 9px;
+  margin-top: 8px;
   color: #bda9c9;
-  font-size: 9px;
-  letter-spacing: .7px;
+  font-size: 11px;
+  letter-spacing: .5px;
   text-align: center;
 }
+
 .snake-controls {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  margin-top: 10px;
+  gap: 3px;
+  margin-top: 7px;
   padding-bottom: 2px;
 }
-.snake-control-row { display: flex; gap: 4px; }
+
+.snake-control-row {
+  display: flex;
+  gap: 3px;
+}
+
 .snake-controls button {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 34px;
+
+  width: 31px;
+  height: 27px;
+  min-width: 31px;
+  min-height: 27px;
+
   border: 1px solid rgba(225,190,225,.3);
-  border-radius: 8px;
-  background: linear-gradient(145deg,rgba(130,91,139,.65),rgba(75,53,88,.8));
+  border-radius: 7px;
+
+  background: linear-gradient(145deg, rgba(130,91,139,.65), rgba(75,53,88,.8));
   color: #f8eaff;
-  font-size: 19px;
+
+  font-family: Arial, sans-serif;
+  font-size: 16px;
+
   cursor: pointer;
   touch-action: manipulation;
-  box-shadow: 0 3px 0 #38283f,0 5px 10px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.15);
+
+  box-shadow:
+    0 3px 0 #38283f,
+    0 5px 10px rgba(0,0,0,.2),
+    inset 0 1px rgba(255,255,255,.15);
 }
+
 .snake-controls button:active {
-  background: linear-gradient(145deg,#bd8db8,#89658e);
+  background: linear-gradient(145deg, #bd8db8, #89658e);
   transform: translateY(2px);
 }
+
 @keyframes snake-star-drift {
   from { background-position: 0 0; }
   to { background-position: 40px -190px; }
 }
+
 @keyframes snake-mark-glow {
-  0%,100% { opacity: .7; transform: scale(1); }
+  0%, 100% { opacity: .7; transform: scale(1); }
   50% { opacity: 1; transform: scale(1.12); }
 }
+
 @keyframes snake-food-pop {
-  0%,100% { transform: scale(.84); filter: brightness(.95); }
+  0%, 100% { transform: scale(.84); filter: brightness(.95); }
   50% { transform: scale(1); filter: brightness(1.35); }
 }
+
 @keyframes snake-card-in {
   from { opacity: 0; transform: translateY(7px) scale(.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-@media (max-height: 650px) {
-  .phone-snake-app { padding: 8px 13px 9px; }
-  .snake-header { min-height: 32px; margin-bottom: 7px; }
-  .snake-back { width: 30px; height: 30px; }
-  .snake-stats { margin-bottom: 7px; }
-  .snake-stat { padding: 5px 9px; }
-  .snake-stat strong { font-size: 16px; }
-  .snake-board-wrap { height: min(47%,340px); }
-  .snake-hint { margin-top: 5px; font-size: 8px; }
-  .snake-controls { margin-top: 5px; gap: 3px; }
-  .snake-controls button { width: 35px; height: 29px; font-size: 17px; }
-}
-@media (max-height: 560px) {
-  .snake-board-wrap { height: min(42%,290px); }
-  .snake-controls button { width: 31px; height: 25px; }
-  .snake-hint { margin-top: 3px; }
-}
-
-/* Pixel-style typography */
-.phone-snake-app {
-  font-family: 'Pixelify Sans', monospace !important;
-}
-
-.snake-title {
-  font-family: 'Pixelify Sans', monospace;
-  font-size: 23px;
-  letter-spacing: 2px;
-}
-
-.snake-subtitle {
-  font-family: 'Pixelify Sans', monospace;
-  font-size: 12px;
-}
-
-.snake-stat span {
-  font-family: 'Pixelify Sans', monospace;
-  font-size: 12px;
-}
-
-.snake-stat strong {
-  font-family: 'Pixelify Sans', monospace;
-  font-size: 23px;
-}
-
-.snake-hint {
-  font-family: 'Pixelify Sans', monospace;
-  font-size: 12px;
-}
-
-.snake-overlay-card strong {
-  font-family: 'Pixelify Sans', monospace;
-  font-size: 20px;
-}
-
-.snake-overlay-card span,
-.snake-overlay-card button {
-  font-family: 'Pixelify Sans', monospace;
-}
-
-/* Smaller movement buttons */
-.snake-controls {
-  gap: 3px;
-  margin-top: 8px;
-}
-
-.snake-control-row {
-  gap: 3px;
-}
-
-.snake-controls button {
-  width: 34px;
-  height: 29px;
-  font-size: 17px;
-  border-radius: 7px;
-}
 
 @media (max-height: 650px) {
+  .phone-snake-app {
+    padding: 7px 12px 7px;
+  }
+
+  .snake-header {
+    min-height: 32px;
+    margin-bottom: 6px;
+  }
+
+  .snake-stats {
+    margin-bottom: 6px;
+  }
+
+  .snake-stat {
+    padding: 4px 6px;
+  }
+
+  .snake-stat strong {
+    font-size: 18px;
+  }
+
+  .snake-board-wrap {
+    height: min(48%, 330px);
+  }
+
+  .snake-hint {
+    margin-top: 5px;
+    font-size: 10px;
+  }
+
+  .snake-controls {
+    margin-top: 5px;
+    gap: 2px;
+  }
+
   .snake-controls button {
-    width: 30px;
-    height: 26px;
-    font-size: 15px;
+    width: 28px;
+    height: 24px;
+    min-width: 28px;
+    min-height: 24px;
+    font-size: 14px;
   }
 }
-/* Размеры элементов Snake */
-.snake-controls button,
-.snake-control-btn {
-  width: 44px !important;
-  height: 38px !important;
-  min-width: 44px !important;
-  min-height: 38px !important;
-  font-size: 19px !important;
+
+@media (max-height: 560px) {
+  .snake-board-wrap {
+    height: min(42%, 270px);
+  }
+
+  .snake-title {
+    font-size: 19px;
+  }
+
+  .snake-controls button {
+    width: 25px;
+    height: 22px;
+    min-width: 25px;
+    min-height: 22px;
+  }
+
+  .snake-hint {
+    margin-top: 3px;
+  }
 }
 
-/* Подписи SCORE и BEST */
-.snake-stat-label,
-.snake-stat-title {
-  font-size: 9px !important;
-  letter-spacing: 1px !important;
+/* Fullscreen mode */
+.phone-snake-app:fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 999999 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  padding: 22px 24px !important;
+  overflow: auto !important;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(147,100,160,.3), transparent 58%),
+    linear-gradient(160deg, #292034, #211827 55%, #191522) !important;
 }
 
-/* Увеличенное игровое поле */
-.snake-board-wrap {
-  height: min(62%, 520px) !important;
-  max-height: 520px !important;
-  flex: 1 1 auto !important;
-  min-height: 0 !important;
+.phone-snake-app:fullscreen .snake-header {
+  min-height: 55px;
+  margin-bottom: 20px;
 }
 
-
-/* Убираем заголовок PIXEL GAME */
-.snake-subtitle,
-.snake-kicker,
-.snake-pixel-label {
-  display: none !important;
+.phone-snake-app:fullscreen .snake-title {
+  font-size: 34px;
 }
 
-/* Поднимаем содержимое игры */
-.snake-header {
-  margin-top: 0 !important;
-  padding-top: 2px !important;
-  margin-bottom: 4px !important;
+.phone-snake-app:fullscreen .snake-subtitle {
+  display: block !important;
+  font-size: 17px;
 }
 
-.snake-stats {
-  margin-top: 0 !important;
-  margin-bottom: 5px !important;
+.phone-snake-app:fullscreen .snake-back {
+  width: 90px !important;
+  min-width: 90px !important;
+  height: 46px !important;
+  font-size: 17px !important;
 }
 
-.snake-board-wrap {
-  margin-top: 0 !important;
-  transform: translateY(-10px);
+.phone-snake-app:fullscreen .snake-header-mark {
+  font-size: 34px;
 }
 
-.snake-controls {
-  margin-top: -8px !important;
+.snake-header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-
-/* Более компактные блоки SCORE и BEST */
-.snake-stats {
-  display: flex !important;
-  justify-content: center !important;
-  gap: 12px !important;
+.snake-fullscreen {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 38px;
+  border: 1px solid rgba(225,190,225,.3);
+  border-radius: 9px;
+  background: linear-gradient(145deg, rgba(130,91,139,.65), rgba(75,53,88,.8));
+  color: #f8eaff;
+  font-size: 25px;
+  cursor: pointer;
 }
 
-.snake-stat,
-.snake-stat-card {
-  width: 82px !important;
-  min-width: 82px !important;
-  max-width: 82px !important;
-  padding: 5px 7px !important;
-  flex: 0 0 82px !important;
+.snake-fullscreen:active {
+  transform: scale(.94);
 }
 
-/* Чуть ниже игровое поле */
-.snake-board-wrap {
-  height: min(48%, 390px) !important;
-  max-height: 390px !important;
-  flex: 0 1 auto !important;
-  margin-top: 8px !important;
-  margin-bottom: 10px !important;
+.phone-snake-app:fullscreen .snake-fullscreen {
+  width: 58px;
+  height: 52px;
+  font-size: 34px;
+}
+
+.phone-snake-app:fullscreen .snake-stats {
+  gap: 24px;
+  margin-bottom: 20px;
+}
+
+.phone-snake-app:fullscreen .snake-stat {
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+  padding: 12px;
+}
+
+.phone-snake-app:fullscreen .snake-stat span {
+  font-size: 18px;
+}
+
+.phone-snake-app:fullscreen .snake-stat strong {
+  font-size: 34px;
+}
+
+.phone-snake-app:fullscreen .snake-board-wrap {
+  width: min(82vw, 560px, 57.6dvh);
+  height: auto;
+  max-width: 82vw;
+  max-height: 72dvh;
+  aspect-ratio: 16 / 20;
+  flex: 0 1 auto;
+  margin: 12px 0 16px;
   transform: none !important;
 }
 
-/* Расстояние между блоками */
-.snake-header {
-  margin-bottom: 8px !important;
+.phone-snake-app:fullscreen .snake-hint {
+  font-size: 18px;
+  margin-top: 12px;
 }
 
-.snake-stats {
-  margin-bottom: 8px !important;
+.phone-snake-app:fullscreen .snake-controls {
+  margin-top: 16px;
+  gap: 8px;
 }
 
-.snake-controls {
-  margin-top: 8px !important;
-  padding-top: 4px !important;
+.phone-snake-app:fullscreen .snake-control-row {
+  gap: 8px;
 }
 
-.snake-hint {
-  margin-top: 8px !important;
+.phone-snake-app:fullscreen .snake-controls button {
+  width: 58px;
+  height: 52px;
+  min-width: 58px;
+  min-height: 52px;
+  font-size: 27px;
+}
+
+.phone-snake-app:fullscreen .snake-overlay-card strong {
+  font-size: 30px;
+}
+
+.phone-snake-app:fullscreen .snake-overlay-card span {
+  font-size: 19px;
+}
+
+.phone-snake-app:fullscreen .snake-overlay-card button {
+  font-size: 19px;
+  padding: 15px 28px;
+}
+
+@media (max-height: 650px) {
+  .phone-snake-app:fullscreen {
+    padding: 8px 18px !important;
+  }
+
+  .phone-snake-app:fullscreen .snake-header {
+    margin-bottom: 6px;
+  }
+
+  .phone-snake-app:fullscreen .snake-board-wrap {
+    width: min(55vw, 42dvh);
+    max-height: 65dvh;
+    margin: 4px 0;
+  }
+
+  .phone-snake-app:fullscreen .snake-controls {
+    margin-top: 5px;
+  }
 }
 
 
-
-/* Поднимаем заголовок SNAKE */
-.snake-header {
-  margin-top: -12px !important;
-  margin-bottom: 4px !important;
-  padding-top: 0 !important;
+/* Snake: updated normal screen */
+.phone-snake-app .snake-board-wrap {
+  height: min(60%, 450px);
+  max-height: 450px;
 }
 
-/* Поднимаем блоки SCORE и BEST */
-.snake-stats {
-  margin-top: -6px !important;
-  margin-bottom: 5px !important;
+.phone-snake-app .snake-hint {
+  margin-top: 15px;
 }
 
-/* Увеличиваем пространство игрового поля */
-.snake-board-wrap {
-  height: min(56%, 460px) !important;
-  max-height: 460px !important;
-  margin-top: 5px !important;
+.phone-snake-app .snake-controls {
+  display: none !important;
+}
+
+.snake-expand-button {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 260px;
+  min-height: 39px;
+  margin-top: auto;
+  padding: 8px 14px;
+
+  border: 1px solid rgba(225,190,225,.35);
+  border-radius: 9px;
+
+  background: linear-gradient(145deg, #c58eae, #a96f91);
+  color: #fff3fa;
+
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+
+  cursor: pointer;
+  box-shadow: 0 4px 0 #69465f, 0 7px 14px rgba(0,0,0,.2);
+}
+
+.snake-expand-button:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #69465f, 0 4px 9px rgba(0,0,0,.2);
+}
+
+/* Snake: separate vertical game screen */
+.phone-snake-app.snake-vertical-expanded {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 999999 !important;
+
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  max-height: none !important;
+
+  box-sizing: border-box;
+  overflow: auto !important;
+  border-radius: 0 !important;
+
+  padding: 20px 12px 24px !important;
+
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(147,100,160,.24), transparent 58%),
+    radial-gradient(ellipse at 10% 85%, rgba(197,142,174,.13), transparent 48%),
+    linear-gradient(160deg, #292034, #211827 55%, #191522) !important;
+}
+
+.phone-snake-app.snake-vertical-expanded .snake-stats {
+  flex-shrink: 0;
+  width: 100%;
+  margin-top: 20px;
+  margin-bottom: 24px;
+  gap: 16px;
+}
+
+.phone-snake-app.snake-vertical-expanded .snake-stat {
+  width: 112px;
+  min-width: 112px;
+  max-width: 112px;
+  padding: 9px 8px;
+}
+
+.phone-snake-app.snake-vertical-expanded .snake-stat span {
+  font-size: 12px;
+}
+
+.phone-snake-app.snake-vertical-expanded .snake-stat strong {
+  font-size: 27px;
+}
+
+.phone-snake-app.snake-vertical-expanded .snake-board-wrap {
+  flex: 0 1 auto;
+  width: min(88vw, 52dvh);
+  height: auto;
+  max-width: 90vw;
+  max-height: 62dvh;
+  aspect-ratio: 16 / 20;
+  margin: 0 auto;
+}
+
+.phone-snake-app.snake-vertical-expanded .snake-header,
+.phone-snake-app.snake-vertical-expanded .snake-hint,
+.phone-snake-app.snake-vertical-expanded .snake-controls,
+.phone-snake-app.snake-vertical-expanded .snake-expand-button {
+  display: none !important;
+}
+
+@media (max-height: 650px) {
+  .phone-snake-app.snake-vertical-expanded {
+    padding-top: 8px !important;
+  }
+
+  .phone-snake-app.snake-vertical-expanded .snake-stats {
+    margin-top: 6px;
+    margin-bottom: 12px;
+  }
+
+  .phone-snake-app.snake-vertical-expanded .snake-board-wrap {
+    width: min(78vw, 48dvh);
+    max-height: 58dvh;
+  }
+}
+/* FINAL: compact vertical Snake overlay */
+.phone-snake-app.snake-vertical-expanded {
+  position: fixed !important;
+  top: 12px !important;
+  bottom: 12px !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+
+  width: min(calc(100vw - 18px), 560px) !important;
+  height: calc(100dvh - 24px) !important;
+  min-height: 0 !important;
+  max-height: none !important;
+
+  box-sizing: border-box !important;
+  padding: 10px 8px 14px !important;
+  overflow: hidden !important;
+
+  border: 1px solid rgba(220,184,220,.3) !important;
+  border-radius: 18px !important;
+
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(147,100,160,.20), transparent 58%),
+    linear-gradient(160deg, rgba(41,32,52,.91), rgba(33,24,39,.90) 55%, rgba(25,21,34,.91)) !important;
+
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+
+  box-shadow:
+    0 12px 45px rgba(0,0,0,.38),
+    0 0 25px rgba(197,142,174,.12);
+
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+}
+
+.phone-snake-app.snake-vertical-expanded .snake-stats {
+  flex-shrink: 0;
+  margin-top: 6px !important;
   margin-bottom: 12px !important;
-  flex: 1 1 auto !important;
+  gap: 12px;
 }
 
-/* Сохраняем пропорции внутренней сетки */
-.snake-board {
-  width: auto !important;
+.phone-snake-app.snake-vertical-expanded .snake-stat {
+  width: 112px;
+  min-width: 112px;
+  max-width: 112px;
+  padding: 8px;
+}
+
+.phone-snake-app.snake-vertical-expanded .snake-board-wrap {
+  flex: 0 1 auto !important;
+  width: min(100%, 68dvh) !important;
+  height: auto !important;
   max-width: 100% !important;
-  height: 100% !important;
-  aspect-ratio: 16 / 20 !important;
+  max-height: 72dvh !important;
+  aspect-ratio: 16 / 20;
+  margin: 0 auto;
 }
 
-
-/* Небольшой сдвиг блоков вниз */
-.snake-stats {
-  margin-top: 2px !important;
-  transform: translateY(5px);
+.phone-snake-app.snake-vertical-expanded .snake-header,
+.phone-snake-app.snake-vertical-expanded .snake-hint,
+.phone-snake-app.snake-vertical-expanded .snake-controls,
+.phone-snake-app.snake-vertical-expanded .snake-expand-button {
+  display: none !important;
 }
 
-.snake-board-wrap {
-  margin-top: 10px !important;
-  transform: translateY(5px);
+@media (max-height: 650px) {
+  .phone-snake-app.snake-vertical-expanded {
+    top: 6px !important;
+    bottom: 6px !important;
+    height: calc(100dvh - 12px) !important;
+    padding: 6px !important;
+  }
+
+  .phone-snake-app.snake-vertical-expanded .snake-stats {
+    margin-top: 2px !important;
+    margin-bottom: 7px !important;
+  }
+
+  .phone-snake-app.snake-vertical-expanded .snake-board-wrap {
+    max-height: 70dvh !important;
+  }
 }
 
-
-/* Кнопки: та же ширина, меньше высота, чуть выше */
-.snake-controls button,
-.snake-control-btn {
-  width: 44px !important;
-  min-width: 44px !important;
-  height: 33px !important;
-  min-height: 33px !important;
+/* BACK TO PHONE */
+.phone-snake-app.snake-vertical-expanded .snake-collapse-button {
+  display: block !important;
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 46px;
+  margin-top: auto;
+  padding: 10px 16px;
+  box-sizing: border-box;
+  border: 1px solid rgba(225,190,225,.35);
+  border-radius: 9px;
+  background: linear-gradient(145deg, #c58eae, #a96f91);
+  color: #fff3fa;
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #69465f, 0 7px 14px rgba(0,0,0,.2);
 }
 
-.snake-controls {
-  transform: translateY(-4px);
+.phone-snake-app.snake-vertical-expanded .snake-collapse-button:active {
+  transform: translateY(2px);
 }
 
-/* Опускаем игровое поле */
-.snake-board-wrap {
-  transform: translateY(12px) !important;
+/* Phone message while Snake is open */
+.snake-phone-running-placeholder {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  background: #211827;
+  color: #e8c8f5;
+  font-family: 'Pixelify Sans', monospace;
+  text-align: center;
 }
 
-/* Стилизованная кнопка возврата */
-.snake-back {
-  width: 58px !important;
-  min-width: 58px !important;
-  height: 29px !important;
-  border: 1px solid rgba(225,190,225,.3) !important;
-  border-radius: 9px !important;
-  background: linear-gradient(145deg, #c58eae, #a96f91) !important;
-  color: #fff3fa !important;
-  font-family: 'Pixelify Sans', monospace !important;
-  font-size: 11px !important;
-  font-weight: 700 !important;
-  letter-spacing: 1px !important;
-  line-height: 1 !important;
-  box-shadow: 0 3px 9px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.25) !important;
+.snake-phone-running-placeholder span {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-shadow: 0 0 14px rgba(217,154,191,.45);
 }
 
-.snake-back:active {
-  transform: translateY(1px);
-  filter: brightness(.92);
+/* Keep room for the return button */
+.phone-snake-app.snake-vertical-expanded .snake-board-wrap {
+  max-height: calc(100dvh - 190px) !important;
+}
+/* CHIBI SNAKE PHONE SCREEN */
+.snake-phone-running-placeholder {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: #211827;
+  color: #f3b9df;
+  font-family: 'Pixelify Sans', monospace;
 }
 
-
-/* Немного поднимаем и увеличиваем игровое поле */
-.snake-board-wrap {
-  height: min(64%, 520px) !important;
-  max-height: 520px !important;
-  transform: translateY(6px) !important;
+.snake-phone-running-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
 }
 
-
-.snake-board-wrap {
-  height: min(70%, 570px) !important;
-  max-height: 570px !important;
-  width: 100% !important;
-  transform: translateY(3px) !important;
+.snake-phone-running-mascot {
+  display: block;
+  width: 145px;
+  max-width: 48vw;
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 16px rgba(217,154,191,.4));
+  animation: snake-mascot-float 2.8s ease-in-out infinite;
 }
 
-.snake-board {
-  aspect-ratio: 16 / 20 !important;
-  width: auto !important;
-  max-width: 100% !important;
-  height: 100% !important;
+.snake-phone-running-title {
+  color: #f3b9df;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-align: center;
+  text-shadow: 0 0 12px rgba(230,153,211,.7);
+}
+
+.snake-phone-running-heart {
+  color: #d99bc8;
+  font-size: 17px;
+  letter-spacing: 4px;
+}
+
+@keyframes snake-mascot-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
 }
