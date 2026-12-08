@@ -206,14 +206,45 @@ function playVictorySound() {
   }
 }
 export default function Minesweeper({ onHome, onGameEvent }) {
-  const [level, setLevel] = useState('beginner');
-  const [boardTurned, setBoardTurned] = useState(false);
+  const [savedGame] = useState(() => {
+    try {
+      const active = JSON.parse(window.localStorage.getItem('little-orbit-minesweeper-active-v1') || 'null');
+      let value = null;
+
+      if (active && Object.prototype.hasOwnProperty.call(LEVELS, active.level)) {
+        const key = `little-orbit-minesweeper-${active.level}-${active.boardTurned ? 'turned' : 'normal'}-v1`;
+        value = JSON.parse(window.localStorage.getItem(key) || 'null');
+      }
+
+      if (!value) {
+        value = JSON.parse(window.localStorage.getItem('little-orbit-minesweeper-save-v1') || 'null');
+      }
+
+      if (!value || !Object.prototype.hasOwnProperty.call(LEVELS, value.level)) return null;
+      if (!Array.isArray(value.board)) return null;
+      if (!['ready', 'playing', 'won', 'lost'].includes(value.status)) return null;
+      if (!Number.isFinite(value.seconds) || value.seconds < 0) return null;
+
+      const turned = Boolean(value.boardTurned);
+      const savedConfig = value.level === 'expert' && turned
+        ? { ...LEVELS.expert, rows: 21, cols: 21 }
+        : LEVELS[value.level];
+
+      if (value.board.length !== savedConfig.rows * savedConfig.cols) return null;
+      return value;
+    } catch {
+      return null;
+    }
+  });
+
+  const [level, setLevel] = useState(() => savedGame?.level || 'beginner');
+  const [boardTurned, setBoardTurned] = useState(() => Boolean(savedGame?.boardTurned));
   const config = level === 'expert' && boardTurned ? { ...LEVELS.expert, rows: 21, cols: 21 } : LEVELS[level];
 
-  const [board, setBoard] = useState(() => emptyBoard(LEVELS.beginner));
-  const [started, setStarted] = useState(false);
-  const [status, setStatus] = useState('ready');
-  const [seconds, setSeconds] = useState(0);
+  const [board, setBoard] = useState(() => savedGame?.board || emptyBoard(config));
+  const [started, setStarted] = useState(() => Boolean(savedGame?.started));
+  const [status, setStatus] = useState(() => savedGame?.status || 'ready');
+  const [seconds, setSeconds] = useState(() => savedGame?.seconds || 0);
 
   const flags = useMemo(
     () => board.filter((cell) => cell.flagged).length,
@@ -229,6 +260,27 @@ export default function Minesweeper({ onHome, onGameEvent }) {
 
     return () => window.clearInterval(timer);
   }, [status]);
+  useEffect(() => {
+    try {
+      const key = `little-orbit-minesweeper-${level}-${boardTurned ? 'turned' : 'normal'}-v1`;
+
+      window.localStorage.setItem(key, JSON.stringify({
+        level,
+        boardTurned,
+        board,
+        started,
+        status,
+        seconds,
+      }));
+
+      window.localStorage.setItem('little-orbit-minesweeper-active-v1', JSON.stringify({
+        level,
+        boardTurned,
+      }));
+    } catch (error) {
+      console.warn('Could not save Minesweeper progress:', error);
+    }
+  }, [level, boardTurned, board, started, status, seconds]);
 
 
   useEffect(() => {
@@ -254,11 +306,29 @@ export default function Minesweeper({ onHome, onGameEvent }) {
       ? { ...LEVELS.expert, rows: 21, cols: 21 }
       : LEVELS[level];
 
+    const key = `little-orbit-minesweeper-${level}-${nextTurned ? 'turned' : 'normal'}-v1`;
+    let saved = null;
+
+    try {
+      saved = JSON.parse(window.localStorage.getItem(key) || 'null');
+
+      if (
+        !saved ||
+        !Array.isArray(saved.board) ||
+        saved.board.length !== nextConfig.rows * nextConfig.cols ||
+        !['ready', 'playing', 'won', 'lost'].includes(saved.status)
+      ) {
+        saved = null;
+      }
+    } catch {
+      saved = null;
+    }
+
     setBoardTurned(nextTurned);
-    setBoard(emptyBoard(nextConfig));
-    setStarted(false);
-    setStatus('ready');
-    setSeconds(0);
+    setBoard(saved?.board || emptyBoard(nextConfig));
+    setStarted(Boolean(saved?.started));
+    setStatus(saved?.status || 'ready');
+    setSeconds(saved?.seconds || 0);
   };
 
   const openCell = (index) => {
@@ -354,20 +424,8 @@ export default function Minesweeper({ onHome, onGameEvent }) {
         </div>
       </div>
 
-      {(level === 'intermediate' || level === 'expert') && (
-        <div className="obom-board-turn-row">
-          <button
-            type="button"
-            className="obom-board-turn"
-            onClick={() => changeBoardTurned(!boardTurned)}
-            aria-label={boardTurned ? "Restore board size" : "Enlarge and turn board"}
-            title={boardTurned ? "Restore" : "Enlarge"}
-          >
-            {boardTurned ? '×' : '⤢'}
-          </button>
-        </div>
-      )}
 
+      {(level === 'beginner' || boardTurned) ? (
       <div className={`obom-board-scroll ${boardTurned ? 'is-turned' : ''}`}>        <div
           className={`obom-board obom-board-${config.cols}`}
           style={{ '--obom-columns': config.cols }}
@@ -406,6 +464,83 @@ export default function Minesweeper({ onHome, onGameEvent }) {
           ))}
         </div>
       </div>
+      ) : (
+        <div
+          className="obom-open-fullscreen"
+          role="button"
+          tabIndex={0}
+          aria-label="Open fullscreen game"
+          onClick={() => changeBoardTurned(true)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              changeBoardTurned(true);
+            }
+          }}
+        >
+  <div className="obom-pet-mines">
+    <span className="obom-stat-icon">⚑</span>
+    <strong>{String(config.mines - flags).padStart(2, '0')}</strong>
+    <small>MINES</small>
+  </div>
+  <div className="obom-chibi-scene">
+    <span className="obom-chibi-star star-one">✦</span>
+    <span className="obom-chibi-star star-two">✧</span>
+    <span className="obom-chibi-star star-three">·</span>
+
+    {level === 'intermediate' ? (
+      <svg className="obom-pixel-chibi obom-puppy" viewBox="0 0 96 96" shapeRendering="crispEdges" aria-hidden="true">
+        <rect x="28" y="12" width="40" height="8" fill="#e9bd91"/>
+        <rect x="20" y="20" width="56" height="8" fill="#e9bd91"/>
+        <rect x="12" y="28" width="72" height="32" fill="#e9bd91"/>
+        <rect x="8" y="36" width="12" height="20" fill="#bd896d"/>
+        <rect x="76" y="36" width="12" height="20" fill="#bd896d"/>
+        <rect x="16" y="56" width="64" height="12" fill="#e9bd91"/>
+        <rect x="24" y="68" width="48" height="8" fill="#e9bd91"/>
+        <rect x="28" y="28" width="40" height="28" fill="#f7d8b5"/>
+        <rect x="28" y="36" width="8" height="12" fill="#59445f"/>
+        <rect x="60" y="36" width="8" height="12" fill="#59445f"/>
+        <rect x="40" y="48" width="16" height="8" fill="#59445f"/>
+        <rect x="44" y="48" width="8" height="4" fill="#352b42"/>
+        <rect x="32" y="52" width="8" height="4" fill="#d78f9e"/>
+        <rect x="56" y="52" width="8" height="4" fill="#d78f9e"/>
+        <rect x="24" y="76" width="16" height="8" fill="#bd896d"/>
+        <rect x="56" y="76" width="16" height="8" fill="#bd896d"/>
+        <rect x="32" y="84" width="8" height="4" fill="#f7d8b5"/>
+        <rect x="56" y="84" width="8" height="4" fill="#f7d8b5"/>
+      </svg>
+    ) : (
+      <svg className="obom-pixel-chibi obom-kitten" viewBox="0 0 96 96" shapeRendering="crispEdges" aria-hidden="true">
+        <rect x="16" y="12" width="16" height="24" fill="#c6a9d8"/>
+        <rect x="64" y="12" width="16" height="24" fill="#c6a9d8"/>
+        <rect x="24" y="24" width="48" height="8" fill="#e8d8ef"/>
+        <rect x="16" y="32" width="64" height="32" fill="#e8d8ef"/>
+        <rect x="24" y="64" width="48" height="8" fill="#e8d8ef"/>
+        <rect x="28" y="28" width="8" height="8" fill="#d9b8e4"/>
+        <rect x="60" y="28" width="8" height="8" fill="#d9b8e4"/>
+        <rect x="24" y="36" width="48" height="24" fill="#f4e9f6"/>
+        <rect x="28" y="40" width="8" height="12" fill="#59445f"/>
+        <rect x="60" y="40" width="8" height="12" fill="#59445f"/>
+        <rect x="40" y="52" width="16" height="4" fill="#bd7f9f"/>
+        <rect x="44" y="56" width="8" height="4" fill="#bd7f9f"/>
+        <rect x="12" y="48" width="12" height="4" fill="#b994c9"/>
+        <rect x="8" y="56" width="16" height="4" fill="#b994c9"/>
+        <rect x="72" y="48" width="12" height="4" fill="#b994c9"/>
+        <rect x="72" y="56" width="16" height="4" fill="#b994c9"/>
+        <rect x="28" y="72" width="16" height="8" fill="#c6a9d8"/>
+        <rect x="52" y="72" width="16" height="8" fill="#c6a9d8"/>
+        <rect x="24" y="80" width="20" height="8" fill="#e8d8ef"/>
+        <rect x="52" y="80" width="20" height="8" fill="#e8d8ef"/>
+      </svg>
+    )}
+
+    <span className="obom-chibi-caption">
+      {level === 'intermediate' ? 'little puppy is waiting' : 'little kitten is waiting'}
+    </span>
+  </div>
+  <span className="obom-open-hint">tap your little friend to play</span>
+</div>
+      )}
 
       <div className={`obom-message obom-message-${status}`}>
         {status === 'won' ? '✧ A perfect little victory.' :

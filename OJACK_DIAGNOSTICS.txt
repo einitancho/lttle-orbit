@@ -1,0 +1,6432 @@
+﻿===== OJACK DIAGNOSTICS =====
+
+
+========== src\BlackOrbit.jsx ==========
+
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { supabase } from './supabase';
+import './BlackOrbit.css';
+import BlackOrbitPVP from './BlackOrbitPVP';
+
+const SUITS = [
+  { symbol: 'ај„', name: 'stardust', color: 'lilac' },
+  { symbol: 'вЃ•', name: 'orbit', color: 'rose' },
+  { symbol: 'в—Њ', name: 'moon', color: 'lilac' },
+  { symbol: 'в†', name: 'spark', color: 'rose' },
+];
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function normalizeCard(card, index = 0) {
+  if (!card) return null;
+
+  const rawRank = String(card.label ?? card.rank ?? card.value ?? '?');
+  const rank = rawRank.toUpperCase();
+  const suitValue = String(card.suit ?? '').toLowerCase();
+
+  const suitIndex = Math.abs(
+    [...suitValue].reduce((sum, char) => sum + char.charCodeAt(0), 0)
+  ) % SUITS.length;
+
+  const suit = SUITS.find(item =>
+    suitValue.includes(item.name)
+  ) || SUITS[suitIndex];
+
+  const numericValue =
+    rank === 'A' || rank === 'ACE' ? 11 :
+    ['J', 'Q', 'K', 'JACK', 'QUEEN', 'KING'].includes(rank) ? 10 :
+    Number(card.value ?? rank);
+
+  const label =
+    rank === 'ACE' ? 'A' :
+    rank === 'JACK' ? 'J' :
+    rank === 'QUEEN' ? 'Q' :
+    rank === 'KING' ? 'K' : rank;
+
+  return {
+    id: String(card.id ?? `${index}-${rank}-${suitValue}`),
+    label,
+    value: Number.isFinite(numericValue) ? numericValue : 0,
+    suit: card.suit_symbol ?? card.symbol ?? suit.symbol,
+    color: card.color ?? suit.color,
+  };
+}
+
+function normalizeCards(cards) {
+  if (!Array.isArray(cards)) return [];
+  return cards.map((card, index) => normalizeCard(card, index)).filter(Boolean);
+}
+
+function getScore(cards) {
+  let score = cards.reduce((sum, card) => sum + card.value, 0);
+  let aces = cards.filter(card => card.label === 'A').length;
+
+  while (score > 21 && aces > 0) {
+    score -= 10;
+    aces--;
+  }
+
+  return score;
+}
+
+function Card({ card, hidden = false }) {
+  if (hidden || !card) {
+    return (
+      <div className="bo-card bo-card-hidden">
+        <span className="bo-card-orbit">в†</span>
+        <span className="bo-card-orbit small">в—Њ</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`bo-card bo-card-${card.color}`}>
+      <div className="bo-card-corner">
+        <strong>{card.label}</strong>
+        <span>{card.suit}</span>
+      </div>
+      <div className="bo-card-center">{card.suit}</div>
+      <div className="bo-card-corner bo-card-corner-bottom">
+        <strong>{card.label}</strong>
+        <span>{card.suit}</span>
+      </div>
+    </div>
+  );
+}
+
+function FlipCard({ card, revealed = false }) {
+  return (
+    <div className="bo-flip-wrap">
+      <div
+        className="bo-flip-inner"
+        style={{
+          transform: revealed ? 'rotateY(180deg)' : 'rotateY(0deg)',
+        }}
+      >
+        <div className="bo-flip-face bo-flip-back">
+          <Card hidden />
+        </div>
+
+        <div className="bo-flip-face bo-flip-front">
+          <Card card={card} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AnimatedHand({ cards, hideSecond = false, revealSecond = false }) {
+  const [sliding, setSliding] = useState(false);
+  const previousCards = useRef(cards);
+  const timer = useRef(null);
+
+  useEffect(() => {
+    const previous = previousCards.current;
+    previousCards.current = cards;
+
+    if (timer.current) clearTimeout(timer.current);
+
+    if (cards.length > previous.length) {
+      setSliding(true);
+      timer.current = setTimeout(() => {
+        setSliding(false);
+        timer.current = null;
+      }, 440);
+    } else {
+      setSliding(false);
+    }
+
+    return () => {
+      if (timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+      }
+    };
+  }, [cards]);
+
+  return (
+    <>
+      <style>{`
+        .black-orbit .bo-flip-wrap {
+          width: 63px;
+          height: 92px;
+          flex: 0 0 63px;
+          perspective: 700px;
+        }
+
+        .black-orbit .bo-flip-inner {
+          position: relative;
+          width: 100%;
+          height: 100%;
+          transform-style: preserve-3d;
+          transition: transform 650ms cubic-bezier(.2,.75,.25,1);
+        }
+
+        .black-orbit .bo-flip-face {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          backface-visibility: hidden;
+          -webkit-backface-visibility: hidden;
+        }
+
+        .black-orbit .bo-flip-front {
+          transform: rotateY(180deg);
+        }
+
+        .black-orbit .bo-hand-window {
+          width: 132px;
+          height: 92px;
+          overflow: hidden;
+          flex: 0 0 132px;
+          position: relative;
+        }
+
+        .black-orbit .bo-hand-window-track {
+          display: flex;
+          flex-direction: row;
+          flex-wrap: nowrap;
+          justify-content: flex-start;
+          align-items: center;
+          gap: 6px;
+          width: max-content;
+          height: 100%;
+        }
+
+        .black-orbit .bo-hand-window-track.bo-window-sliding {
+          animation: bo-hand-draw 440ms cubic-bezier(.2,.75,.25,1) both;
+        }
+
+        @keyframes bo-hand-draw {
+          from { transform: translateX(69px); }
+          to { transform: translateX(0); }
+        }
+
+        .black-orbit .bo-hand-window-track .bo-hand-item {
+          flex: 0 0 auto;
+          animation: bo-card-appear 440ms ease both;
+        }
+
+        @media(max-width:600px) {
+          .black-orbit .bo-flip-wrap {
+            width: 56px;
+            height: 83px;
+            flex-basis: 56px;
+          }
+
+          .black-orbit .bo-hand-window {
+            width: 118px;
+            height: 83px;
+            flex-basis: 118px;
+          }
+
+          @keyframes bo-hand-draw {
+            from { transform: translateX(62px); }
+            to { transform: translateX(0); }
+          }
+        }
+      `}</style>
+
+      <div className="bo-hand-window">
+        <div className={`bo-hand-window-track ${sliding ? 'bo-window-sliding' : ''}`}>
+          {cards.slice(-2).map((card) => {
+            const originalIndex = cards.findIndex(item => item.id === card.id);
+
+            return (
+              <div className="bo-hand-item" key={card.id}>
+                {hideSecond && originalIndex === 1 ? (
+                  <FlipCard card={card} revealed={revealSecond} />
+                ) : (
+                  <Card card={card} />
+                )}
+              </div>
+            );
+          })}
+
+          {hideSecond && cards.length < 2 && (
+            <div className="bo-hand-item">
+              <FlipCard card={null} revealed={false} />
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+function getRpcRow(data) {
+  if (Array.isArray(data)) return data[0] ?? null;
+  return data;
+}
+
+export default function BlackOrbit({ onHome, onBalanceUpdate }) {
+  const [balance, setBalance] = useState(null);
+  const [balanceLoading, setBalanceLoading] = useState(true);
+  const [balanceError, setBalanceError] = useState('');
+
+  const [bet, setBet] = useState(10);
+  const [mode, setMode] = useState('home');
+
+  const [roundId, setRoundId] = useState(null);
+  const [playerCards, setPlayerCards] = useState([]);
+  const [dealerCards, setDealerCards] = useState([]);
+
+  const [gameStatus, setGameStatus] = useState('idle');
+  const [result, setResult] = useState(null);
+  const [dealerRevealed, setDealerRevealed] = useState(false);
+  const [profit, setProfit] = useState(0);
+
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const loadBalance = useCallback(async () => {
+    setBalanceLoading(true);
+    setBalanceError('');
+
+    try {
+      const { data, error } = await supabase.rpc('get_star_balance');
+      if (error) throw error;
+
+      let value = Array.isArray(data) ? data[0] : data;
+
+      if (value && typeof value === 'object') {
+        value =
+          value.balance ??
+          value.star_balance ??
+          value.get_star_balance ??
+          value.total ??
+          value.new_balance;
+      }
+
+      const parsed = Number(value);
+      if (!Number.isFinite(parsed)) {
+        throw new Error('Balance unavailable');
+      }
+
+      setBalance(parsed);
+    } catch (error) {
+      console.error('BlackOrbit balance error:', error);
+      setBalanceError('Balance unavailable');
+      setBalance(null);
+    } finally {
+      setBalanceLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBalance();
+  }, [loadBalance]);
+
+  const resetGame = () => {
+    setRoundId(null);
+    setPlayerCards([]);
+    setDealerCards([]);
+    setGameStatus('idle');
+    setResult(null);
+    setDealerRevealed(false);
+    setProfit(0);
+    setMessage('');
+    setBusy(false);
+  };
+
+  const showResult = (outcome, player, dealer, earnedProfit) => {
+    setPlayerCards(player);
+    setDealerCards(dealer);
+    setDealerRevealed(true);
+    setGameStatus('finished');
+    setResult(outcome);
+    setProfit(earnedProfit);
+    setMode('result');
+
+    if (outcome === 'win' || outcome === 'blackjack') {
+      setMessage('You win');
+    } else if (outcome === 'lose') {
+      setMessage('You lose');
+    } else {
+      setMessage('It is a draw');
+    }
+
+    loadBalance().finally(() => onBalanceUpdate?.());
+  };
+
+  const startBotGame = async () => {
+    if (busy) return;
+
+    if (!Number.isInteger(Number(bet)) || bet < 1 || bet > 100) {
+      setMessage('Choose a bet between 1 and 100');
+      return;
+    }
+
+    if (balance !== null && balance < bet) {
+      setMessage('Not enough stars');
+      return;
+    }
+
+    setBusy(true);
+    setMessage('');
+
+    try {
+      resetGame();
+      setBusy(true);
+
+      const { data, error } = await supabase.rpc(
+        'blackorbit_start_round',
+        { p_bet: Number(bet) }
+      );
+
+      if (error) throw error;
+
+      const row = getRpcRow(data);
+      if (!row) throw new Error('Could not start round');
+
+      const player = normalizeCards(row.player_cards);
+      const dealer = normalizeCards(
+        row.dealer_upcard
+          ? Array.isArray(row.dealer_upcard)
+            ? row.dealer_upcard
+            : [row.dealer_upcard]
+          : []
+      );
+
+      setRoundId(row.round_id);
+      setPlayerCards(player);
+      setDealerCards(dealer);
+      setMode('bot');
+
+      if (row.game_status === 'finished') {
+        const outcome = row.result;
+        const earned =
+          outcome === 'blackjack'
+            ? Math.floor(Number(bet) * 2.5) - Number(bet)
+            : outcome === 'draw'
+              ? 0
+              : -Number(bet);
+
+        showResult(outcome, player, dealer, earned);
+      } else {
+        setGameStatus('playing');
+        setDealerRevealed(false);
+      }
+
+      await loadBalance();
+    } catch (error) {
+      console.error('BlackOrbit start error:', error);
+      setMessage(
+        error.message === 'Not enough stars'
+          ? 'Not enough stars'
+          : error.message || 'Could not start game'
+      );
+      await loadBalance();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const stand = async () => {
+    if (!roundId || busy || gameStatus !== 'playing') return;
+
+    setBusy(true);
+    setGameStatus('dealer-turn');
+    setMessage('');
+
+    try {
+      const { data, error } = await supabase.rpc(
+        'blackorbit_stand',
+        { p_round_id: roundId }
+      );
+
+      if (error) throw error;
+
+      const row = getRpcRow(data);
+      if (!row) throw new Error('Could not finish round');
+
+      const player = normalizeCards(row.player_cards);
+      const dealer = normalizeCards(row.dealer_cards);
+
+      const outcome = row.result;
+      const payout = Number(row.payout ?? 0);
+      const earned = payout - Number(bet);
+
+      // РЎРЅР°С‡Р°Р»Р° РѕС‚РєСЂС‹РІР°РµРј РІС‚РѕСЂСѓСЋ РєР°СЂС‚Сѓ РґРёР»РµСЂР°.
+      if (dealer.length >= 2) {
+        setDealerCards(dealer.slice(0, 2));
+        setDealerRevealed(true);
+        await wait(850);
+      } else {
+        setDealerCards(dealer);
+        setDealerRevealed(true);
+        await wait(650);
+      }
+
+      // Р—Р°С‚РµРј РїРѕРєР°Р·С‹РІР°РµРј РєР°Р¶РґСѓСЋ СЃР»РµРґСѓСЋС‰СѓСЋ РєР°СЂС‚Сѓ РѕС‚РґРµР»СЊРЅРѕ.
+      for (let i = 2; i < dealer.length; i++) {
+        setDealerCards(dealer.slice(0, i + 1));
+        await wait(850);
+      }
+
+      // Р РµР·СѓР»СЊС‚Р°С‚ РїРѕСЏРІР»СЏРµС‚СЃСЏ С‚РѕР»СЊРєРѕ РїРѕСЃР»Рµ Р·Р°РІРµСЂС€РµРЅРёСЏ РїРѕРєР°Р·Р° РєР°СЂС‚.
+      showResult(
+        outcome,
+        player.length ? player : playerCards,
+        dealer,
+        earned
+      );
+    } catch (error) {
+      console.error('BlackOrbit stand error:', error);
+      setMessage(error.message || 'Could not finish round');
+      setGameStatus('playing');
+      setDealerRevealed(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const hit = async () => {
+    if (!roundId || busy || gameStatus !== 'playing') return;
+
+    setBusy(true);
+    setMessage('');
+
+    try {
+      const { data, error } = await supabase.rpc(
+        'blackorbit_hit',
+        { p_round_id: roundId }
+      );
+
+      if (error) throw error;
+
+      const row = getRpcRow(data);
+      if (!row) throw new Error('Could not draw a card');
+
+      const player = normalizeCards(row.player_cards);
+      const dealer = normalizeCards(
+        row.dealer_upcard
+          ? Array.isArray(row.dealer_upcard)
+            ? row.dealer_upcard
+            : [row.dealer_upcard]
+          : dealerCards
+      );
+
+      setPlayerCards(player);
+      setDealerCards(dealer);
+
+      // РџРµСЂРµР±РѕСЂ Р·Р°РІРµСЂС€Р°РµС‚ СЂР°СѓРЅРґ.
+      if (row.game_status === 'finished') {
+        showResult('lose', player, dealer, -Number(bet));
+        return;
+      }
+
+      // 21 РќР• Р·Р°РІРµСЂС€Р°РµС‚ СЂР°СѓРЅРґ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё.
+      // РРіСЂРѕРє СЃР°Рј РІС‹Р±РёСЂР°РµС‚ HIT РёР»Рё STAND.
+      setGameStatus('playing');
+    } catch (error) {
+      console.error('BlackOrbit hit error:', error);
+      setMessage(error.message || 'Could not draw a card');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changeBet = value => {
+    setBet(Math.max(1, Math.min(100, Math.floor(Number(value) || 1))));
+  };
+
+  const returnToHome = () => {
+    resetGame();
+    setMode('home');
+  };
+
+  const resultProfitText =
+    profit > 0
+      ? '+' + profit.toLocaleString() + ' вњ§'
+      : profit < 0
+        ? '-' + Math.abs(profit).toLocaleString() + ' вњ§'
+        : '0 вњ§';
+
+  return (
+    <div className="black-orbit">
+      <div className="bo-atmosphere" aria-hidden="true">
+        <span>в†</span><span>в†</span><span>в†</span><span>в†</span>
+        <span>в†</span><span>в†</span><span>в†</span><span>в†</span>
+        <span>в†</span><span>в†</span><span>в†</span><span>в†</span>
+      </div>
+
+      <header className="bo-header">
+        <button
+          type="button"
+          className="bo-back-button"
+          onClick={mode === 'home' ? onHome : returnToHome}
+          aria-label="Back"
+        >
+          в†ђ
+        </button>
+
+        <div className="bo-brand">
+          <span className="bo-brand-mark">вњ§</span>
+          <span>O<span>JACK</span></span>
+        </div>
+
+        <button
+          type="button"
+          className="bo-balance-refresh"
+          onClick={loadBalance}
+          aria-label="Refresh balance"
+          title="Refresh balance"
+        >
+          в†»
+        </button>
+      </header>
+
+      {mode === 'home' && (
+        <main className="bo-main">
+          <section className="bo-hero">
+            <div className="bo-orbit-emblem">
+              <span className="bo-emblem-ring ring-one" />
+              <span className="bo-emblem-ring ring-two" />
+              <span className="bo-emblem-core">в†</span>
+              <span className="bo-emblem-dot">вЃ•</span>
+            </div>
+            <div className="bo-eyebrow">A LITTLE GAME OF CHANCE</div>
+            <h1>blackorbit</h1>
+            <p>Find your orbit. Play your hand.</p>
+          </section>
+
+          <section className="bo-wallet">
+            <div className="bo-wallet-label">STAR BALANCE</div>
+            <div className="bo-wallet-value">
+              <span>вњ§</span>
+              {balanceLoading ? 'В·В·В·' : balance === null ? 'вЂ”' : balance.toLocaleString()}
+            </div>
+            {balanceError && <div className="bo-error">{balanceError}</div>}
+          </section>
+
+          <section className="bo-bet-panel">
+            <div className="bo-section-heading">
+              <span>YOUR BET</span>
+              <span className="bo-muted">вњ§ STARS</span>
+            </div>
+
+            <div className="bo-bet-control">
+              <button
+                type="button"
+                onClick={() => changeBet(bet - 5)}
+                aria-label="Decrease bet"
+              >
+                в€’
+              </button>
+
+              <div className="bo-bet-value">
+                <span>вњ§</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={bet}
+                  onChange={event => changeBet(event.target.value)}
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => changeBet(bet + 5)}
+                aria-label="Increase bet"
+              >
+                +
+              </button>
+            </div>
+
+            <div className="bo-bet-presets">
+              {[10, 25, 50, 100].map(value => (
+                <button
+                  type="button"
+                  key={value}
+                  className={bet === value ? 'active' : ''}
+                  onClick={() => changeBet(value)}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+
+            <div className="bo-payout">
+              <div>
+                <span>standard</span>
+                <strong>+{bet.toLocaleString()} вњ§</strong>
+              </div>
+              <div>
+                <span>Blackjack</span>
+                <strong>+{(bet * 1.5).toLocaleString()} вњ§</strong>
+              </div>
+            </div>
+
+            <p className="bo-bet-note">Real stars В· Min 1 В· Max 100</p>
+          </section>
+
+          <section className="bo-mode-section">
+            <div className="bo-section-heading">
+              <span>CHOOSE YOUR TABLE</span>
+              <span className="bo-muted">02 MODES</span>
+            </div>
+
+            <button
+              type="button"
+              className="bo-mode-card"
+              onClick={startBotGame}
+              disabled={busy || balanceLoading || balance === null}
+            >
+              <span className="bo-mode-icon">в—‰</span>
+              <span className="bo-mode-copy">
+                <strong>{busy ? 'starting...' : 'play with bot'}</strong>
+              </span>
+              <span className="bo-mode-arrow">в†—</span>
+            </button>
+
+            <button
+              type="button"
+              className="bo-mode-card"
+              onClick={() => setMode('owner')}
+            >
+              <span className="bo-mode-icon">в—Њ</span>
+              <span className="bo-mode-copy">
+                <strong>play with person</strong>
+              </span>
+              <span className="bo-mode-arrow">в†—</span>
+            </button>
+
+            {message && <div className="bo-error">{message}</div>}
+          </section>
+        </main>
+      )}
+
+      {mode === 'bot' && (
+        <main className="bo-game">
+          <div className="bo-game-topline">
+            <span>THE ORBIT TABLE</span>
+            <span>BET <b>{bet} вњ§</b></span>
+          </div>
+
+          <section className="bo-table">
+            <div className="bo-player-area bo-dealer-area">
+              <div className="bo-player-label">
+                <span className="bo-seat-symbol">в—‰</span>
+                <div><strong>the dealer</strong></div>
+                <div className="bo-score">
+                  {dealerRevealed
+                    ? getScore(dealerCards)
+                    : `${getScore(dealerCards.slice(0, 1))} + ?`}
+                </div>
+              </div>
+
+              <div className="bo-cards">
+                <AnimatedHand
+                  cards={dealerCards}
+                  hideSecond={!dealerRevealed}
+                  revealSecond={dealerRevealed}
+                />
+              </div>
+            </div>
+
+            <div className="bo-table-divider">
+              <span>вњ§</span><i /><span>в—‰</span><i /><span>вњ§</span>
+            </div>
+
+            <div className="bo-player-area bo-you-area">
+              <div className="bo-player-label">
+                <span className="bo-seat-symbol">вњ§</span>
+                <div><strong>YOU</strong></div>
+                <div className="bo-score bo-player-score">
+                  {getScore(playerCards)}
+                </div>
+              </div>
+
+              <div className="bo-cards">
+                <AnimatedHand cards={playerCards} />
+              </div>
+            </div>
+          </section>
+
+          {message && <div className="bo-error">{message}</div>}
+
+          {gameStatus === 'playing' && (
+            <div className="bo-actions">
+              <button
+                type="button"
+                className="bo-hit"
+                onClick={hit}
+                disabled={busy}
+              >
+                HIT <span>пј‹</span>
+              </button>
+
+              <button
+                type="button"
+                className="bo-stand"
+                onClick={stand}
+                disabled={busy}
+              >
+                STAND <span>в…Ў</span>
+              </button>
+            </div>
+          )}
+
+          {busy && (
+            <div className="bo-game-loading">
+              {gameStatus === 'dealer-turn' ? 'DEALER IS PLAYING...' : 'PLEASE WAIT...'}
+            </div>
+          )}
+
+          <div className="bo-game-footer">
+            <span>вњ§ blackorbit</span>
+            <span>LITTLE ORBIT</span>
+          </div>
+        </main>
+      )}
+
+      {mode === 'result' && (
+        <main className="bo-end-screen">
+          <div className="bo-result-symbol">
+            {result === 'win' || result === 'blackjack' ? 'вњ§' : result === 'draw' ? 'в—‰' : 'вњ§'}
+          </div>
+
+          <div className="bo-end-eyebrow">BLACKORBIT</div>
+
+          <div className="bo-result-title">
+            {result === 'win' || result === 'blackjack'
+              ? 'VICTORY'
+              : result === 'lose'
+                ? 'DEFEAT'
+                : 'DRAW'}
+          </div>
+
+          <div className="bo-result-amount">{resultProfitText}</div>
+
+          <div className="bo-result-score">
+            {getScore(playerCards)} <span>В·</span> {getScore(dealerCards)}
+          </div>
+
+          <div className="bo-end-buttons">
+            <button
+              type="button"
+              className="bo-primary-button"
+              onClick={returnToHome}
+            >
+              RETURN TO TABLE
+            </button>
+
+            <button
+              type="button"
+              className="bo-text-button"
+              onClick={returnToHome}
+            >
+              BACK TO BLACKORBIT
+            </button>
+
+            <button
+              type="button"
+              className="bo-text-button bo-exit-button"
+              onClick={onHome}
+            >
+              EXIT TO LITTLE ORBIT
+            </button>
+          </div>
+        </main>
+      )}
+
+      {mode === 'owner' && (
+  <BlackOrbitPVP
+    bet={bet}
+    balance={balance}
+    onBack={returnToHome}
+    onBalanceUpdate={() => {
+      loadBalance();
+      onBalanceUpdate?.();
+    }}
+  />
+)}
+    </div>
+  );
+}
+
+
+
+========== src\BlackOrbitPVP.jsx ==========
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { supabase } from './supabase';
+
+function rowOf(data) {
+  if (Array.isArray(data)) return data[0] ?? null;
+  return data;
+}
+
+function matchIdOf(match) {
+  return match?.id ?? match?.match_id ?? null;
+}
+
+function cardsOf(value) {
+  if (!Array.isArray(value)) return [];
+  return value.map((card, index) => {
+    const rank = String(card.label ?? card.rank ?? card.value ?? '?').toUpperCase();
+    const label = ({ ACE: 'A', JACK: 'J', QUEEN: 'Q', KING: 'K' })[rank] ?? rank;
+    const suit = card.suit_symbol ?? card.symbol ?? card.suit ?? 'вњ§';
+    const numeric = rank === 'A' || rank === 'ACE' ? 11 :
+      ['J', 'Q', 'K', 'JACK', 'QUEEN', 'KING'].includes(rank) ? 10 :
+      Number(card.value ?? rank);
+    return {
+      id: String(card.id ?? `${index}-${rank}-${suit}`),
+      label,
+      value: Number.isFinite(numeric) ? numeric : 0,
+      suit,
+      color: card.color ?? (['в™Ґ', 'в™¦'].includes(suit) ? 'rose' : 'lilac')
+    };
+  });
+}
+
+function score(cards) {
+  let total = cards.reduce((sum, card) => sum + card.value, 0);
+  let aces = cards.filter(card => card.label === 'A').length;
+  while (total > 21 && aces > 0) {
+    total -= 10;
+    aces--;
+  }
+  return total;
+}
+
+function PlayingCard({ card, hidden = false }) {
+  if (hidden) {
+    return (
+      <div className="bo-card bo-card-back" style={{
+        background: "linear-gradient(145deg, #573d57, #302238)",
+        border: "2px solid #c58eae",
+        borderRadius: "9px",
+        display: "grid",
+        placeItems: "center",
+        color: "#eee0ec",
+        fontSize: "27px"
+      }}>
+        вњ§
+      </div>
+    );
+  }
+
+  return (
+    <div className={`bo-card bo-card-${card.color}`}>
+      <div className="bo-card-corner">
+        <strong>{card.label}</strong>
+        <span>{card.suit}</span>
+      </div>
+      <div className="bo-card-center">{card.suit}</div>
+      <div className="bo-card-corner bo-card-corner-bottom">
+        <strong>{card.label}</strong>
+        <span>{card.suit}</span>
+      </div>
+    </div>
+  );
+}
+
+export default function BlackOrbitPVP({ bet, balance, onBack, onBalanceUpdate }) {
+  const [userId, setUserId] = useState(null);
+  const [matches, setMatches] = useState([]);
+  const [match, setMatch] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const matchRef = useRef(null);
+
+  useEffect(() => {
+    matchRef.current = match;
+  }, [match]);
+
+  const getUser = useCallback(async () => {
+    const { data, error } = await supabase.auth.getUser();
+    if (error) throw error;
+    const id = data.user?.id ?? null;
+    setUserId(id);
+    return id;
+  }, []);
+
+  const loadMatches = useCallback(async () => {
+    const { data, error } = await supabase.rpc('blackorbit_pvp_list_matches');
+    if (error) throw error;
+    const value = Array.isArray(data) ? data : data?.matches ?? [];
+    const list = Array.isArray(value) ? value : [];
+    setMatches(list);
+    return list;
+  }, []);
+
+  const loadMatch = useCallback(async id => {
+    if (!id) return null;
+    const { data, error } = await supabase.rpc('blackorbit_pvp_get_match', {
+      p_match_id: id
+    });
+    if (error) throw error;
+    const value = rowOf(data);
+    const next = value?.match ?? value;
+    if (next) setMatch(next);
+    return next;
+  }, []);
+
+  const syncLobby = useCallback(async () => {
+    const list = await loadMatches();
+    const current = matchRef.current;
+    if (current) {
+      const currentId = matchIdOf(current);
+      const updated = await loadMatch(currentId);
+      if (updated?.status === 'playing' || updated?.status === 'finished') return;
+    }
+
+    // РџРѕСЃР»Рµ РїСЂРёСЃРѕРµРґРёРЅРµРЅРёСЏ РІС‚РѕСЂРѕРіРѕ РёРіСЂРѕРєР° РѕР±Р° СѓС‡Р°СЃС‚РЅРёРєР° Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё
+    // РїРµСЂРµС…РѕРґСЏС‚ РёР· Р»РѕР±Р±Рё РІ РѕРґРЅСѓ Рё С‚Сѓ Р¶Рµ Р°РєС‚РёРІРЅСѓСЋ РёРіСЂСѓ.
+    const active = list.find(item =>
+      item.status === 'playing' &&
+      (item.host_id === userId || item.guest_id === userId)
+    );
+    if (active) {
+      await loadMatch(matchIdOf(active));
+    }
+  }, [loadMatches, loadMatch, userId]);
+
+  const refresh = useCallback(async () => {
+    setError('');
+    try {
+      await syncLobby();
+    } catch (e) {
+      setError(e.message || 'Could not refresh tables');
+    }
+  }, [syncLobby]);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const id = await getUser();
+        const { data, error } = await supabase.rpc('blackorbit_pvp_list_matches');
+        if (error) throw error;
+        const value = Array.isArray(data) ? data : data?.matches ?? [];
+        const list = Array.isArray(value) ? value : [];
+        if (!alive) return;
+        setMatches(list);
+
+        const active = list.find(item =>
+          item.status === 'playing' &&
+          (item.host_id === id || item.guest_id === id)
+        );
+        if (active) await loadMatch(matchIdOf(active));
+      } catch (e) {
+        if (alive) setError(e.message || 'Could not load tables');
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [getUser, loadMatch]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('blackorbit-pvp-lobby')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'blackorbit_pvp_matches'
+      }, () => {
+        syncLobby().catch(e => setError(e.message || 'Could not update lobby'));
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [syncLobby]);
+
+  useEffect(() => {
+    const id = matchIdOf(match);
+    if (!id) return;
+    const channel = supabase
+      .channel(`blackorbit-pvp-${id}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'blackorbit_pvp_matches',
+        filter: `id=eq.${id}`
+      }, () => {
+        loadMatch(id).catch(e => setError(e.message || 'Could not update match'));
+        loadMatches().catch(() => {});
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [match, loadMatch, loadMatches]);
+
+  const run = async (name, args, after) => {
+    if (busy) return null;
+    setBusy(true);
+    setError('');
+    try {
+      const { data, error } = await supabase.rpc(name, args);
+      if (error) throw error;
+      const result = rowOf(data);
+      if (after) await after(result);
+      await loadMatches();
+      onBalanceUpdate?.();
+      return result;
+    } catch (e) {
+      setError(e.message || 'Something went wrong');
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createMatch = async () => {
+    if (!Number.isInteger(Number(bet)) || bet < 1 || bet > 100) {
+      setError('Choose a bet between 1 and 100');
+      return;
+    }
+    if (balance !== null && balance < bet) {
+      setError('Not enough stars');
+      return;
+    }
+
+    // РЎРѕР·РґР°С‘Рј СЃС‚РѕР», РЅРѕ РѕСЃС‚Р°С‘РјСЃСЏ РІ СЃРїРёСЃРєРµ. РЎРѕР±СЃС‚РІРµРЅРЅС‹Р№ СЃС‚РѕР» РІРёРґРµРЅ
+    // РІ Р»РѕР±Р±Рё Рё РјРѕР¶РµС‚ Р±С‹С‚СЊ РѕС‚РјРµРЅС‘РЅ РґРѕ РїСЂРёСЃРѕРµРґРёРЅРµРЅРёСЏ СЃРѕРїРµСЂРЅРёРєР°.
+    await run('blackorbit_pvp_create_match', { p_bet: Number(bet) });
+  };
+
+  const joinMatch = async id => {
+    await run('blackorbit_pvp_join_match', { p_match_id: id }, async () => {
+      await loadMatch(id);
+    });
+  };
+
+  const playAction = async action => {
+    const id = matchIdOf(match);
+    if (!id) return;
+    await run(`blackorbit_pvp_${action}`, { p_match_id: id }, async () => {
+      await loadMatch(id);
+    });
+  };
+
+  const cancelMatch = async id => {
+    if (!id) return;
+    const result = await run('blackorbit_pvp_cancel_match', { p_match_id: id });
+    if (result !== null) {
+      setMatches(current => current.filter(item => matchIdOf(item) !== id));
+      await loadMatches();
+    }
+  };
+
+  const isHost = match?.host_id === userId;
+  const myCards = cardsOf(isHost ? match?.host_cards : match?.guest_cards);
+  const opponentCards = cardsOf(isHost ? match?.guest_cards : match?.host_cards);
+  const myStood = Boolean(isHost ? match?.host_stood : match?.guest_stood);
+  const opponentStood = Boolean(isHost ? match?.guest_stood : match?.host_stood);
+  const myTurn = match?.current_turn_user_id === userId;
+  const finished = match?.status === 'finished';
+  const waiting = match?.status === 'waiting';
+
+  const resultText = finished
+    ? match.winner_id === userId
+      ? 'VICTORY'
+      : match.winner_id
+        ? 'DEFEAT'
+        : 'DRAW'
+    : '';
+
+  return (
+    <main className="bo-owner-screen bo-pvp-screen">
+      <div className="bo-owner-emblem">вњ§</div>
+      <div className="bo-eyebrow">A PRIVATE TABLE</div>
+      <h2>play with person</h2>
+      <p>One table. Two players. One winner.</p>
+
+      {error && <div className="bo-error bo-pvp-error">{error}</div>}
+
+      {!match && (
+        <>
+          <div className="bo-owner-bet">
+            <span>YOUR SELECTED BET</span>
+            <strong>{Number(bet).toLocaleString()} вњ§</strong>
+            <span>Both players pay the same bet</span>
+          </div>
+
+          <button
+            type="button"
+            className="bo-primary-button"
+            onClick={createMatch}
+            disabled={busy || loading}
+          >
+            {busy ? 'CREATING...' : 'CREATE A TABLE'}
+          </button>
+
+          <div className="bo-pvp-list-heading">
+            <span>OPEN TABLES</span>
+            <button type="button" onClick={refresh} disabled={busy}>в†»</button>
+          </div>
+
+          {loading ? (
+            <p>Loading tables...</p>
+          ) : matches.filter(item => item.status === 'waiting').length === 0 ? (
+            <p>No open tables right now.</p>
+          ) : (
+            <div className="bo-pvp-list">
+              {matches.filter(item => item.status === 'waiting').map((item, index) => {
+                const id = matchIdOf(item);
+                const own = item.host_id === userId || item.is_own === true;
+                return (
+                  <div className="bo-pvp-list-item" key={id ?? index}>
+                    <div>
+                      <strong>{Number(item.bet).toLocaleString()} вњ§</strong>
+                      <small>{own ? 'YOUR TABLE В· WAITING' : 'HOST TABLE'}</small>
+                    </div>
+                    {own ? (
+                      <button
+                        type="button"
+                        className="bo-pvp-join"
+                        disabled={busy}
+                        onClick={() => cancelMatch(id)}
+                      >
+                        CANCEL
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="bo-pvp-join"
+                        disabled={busy || Number(balance) < Number(item.bet)}
+                        onClick={() => joinMatch(id)}
+                      >
+                        JOIN
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {match && (
+        <div className="bo-pvp-match">
+          <div className="bo-pvp-match-top">
+            <span>TABLE BET</span>
+            <strong>{Number(match.bet).toLocaleString()} вњ§ EACH</strong>
+          </div>
+
+          {waiting && (
+            <>
+              <div className="bo-pvp-waiting-symbol">вњ§</div>
+              <h3>waiting for opponent</h3>
+              <p>Your seat is reserved. Another player can join this table.</p>
+              <button type="button" className="bo-primary-button" onClick={refresh} disabled={busy}>
+                REFRESH TABLE
+              </button>
+              {isHost && (
+                <button type="button" className="bo-text-button" onClick={() => {
+                  setMatch(null);
+                  cancelMatch(matchIdOf(match));
+                }} disabled={busy}>
+                  CANCEL TABLE
+                </button>
+              )}
+            </>
+          )}
+
+          {match.status === 'playing' && (
+            <>
+              <section className="bo-pvp-hand">
+                <div className="bo-pvp-hand-label">
+                  <span>OPPONENT</span>
+                  <strong>{opponentStood ? 'STAND' : 'HIDDEN'}</strong>
+                </div>
+                <div className="bo-pvp-cards">
+                  {opponentCards.map(card => <PlayingCard key={card.id} card={card} hidden />)}
+                </div>
+              </section>
+
+              <div className="bo-table-divider">
+                <span>вњ§</span><i /><span>VS</span><i /><span>вњ§</span>
+              </div>
+
+              <section className="bo-pvp-hand">
+                <div className="bo-pvp-hand-label">
+                  <span>YOU</span>
+                  <strong>{score(myCards)} {myStood ? 'В· STAND' : ''}</strong>
+                </div>
+                <div className="bo-pvp-cards">
+                  {myCards.map(card => <PlayingCard key={card.id} card={card} />)}
+                </div>
+              </section>
+
+              <div className="bo-pvp-turn">
+                {myStood ? 'YOU HAVE STOOD' : myTurn ? 'YOUR TURN' : 'OPPONENTвЂ™S TURN'}
+              </div>
+
+              {myTurn && !myStood && (
+                <div className="bo-actions">
+                  <button type="button" className="bo-hit" onClick={() => playAction('hit')} disabled={busy}>
+                    HIT <span>вњ§</span>
+                  </button>
+                  <button type="button" className="bo-stand" onClick={() => playAction('stand')} disabled={busy}>
+                    STAND <span>в…Ў</span>
+                  </button>
+                </div>
+              )}
+              {busy && <p>PLEASE WAIT...</p>}
+            </>
+          )}
+
+          {finished && (
+            <div className="bo-pvp-finished">
+              <div className="bo-result-symbol">вњ§</div>
+              <div className="bo-result-title">{resultText}</div>
+              <p>
+                {match.result === 'draw'
+                  ? 'Both bets have been returned.'
+                  : match.winner_id === userId
+                    ? 'You won both bets.'
+                    : 'The opponent won this table.'}
+              </p>
+              <div className="bo-result-score">
+                {score(cardsOf(match.host_cards))}<span>В·</span>{score(cardsOf(match.guest_cards))}
+              </div>
+              <button type="button" className="bo-primary-button" onClick={() => {
+                setMatch(null);
+                loadMatches().catch(() => {});
+                onBalanceUpdate?.();
+              }}>
+                BACK TO TABLES
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <button type="button" className="bo-primary-button bo-pvp-back" onClick={onBack} disabled={busy}>
+        BACK TO BLACKORBIT
+      </button>
+    </main>
+  );
+}
+
+
+
+========== src\BlackOrbit.css ==========
+
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap');
+
+.black-orbit {
+  --bo-bg: #49364f;
+  --bo-panel: rgba(42, 31, 48, .42);
+  --bo-line: rgba(226, 197, 225, .13);
+  --bo-accent: #c58eae;
+  --bo-light: #f4eaff;
+  --bo-muted: rgba(244, 234, 255, .55);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 620px;
+  padding: 17px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  color: var(--bo-light);
+  background:
+    radial-gradient(ellipse at 50% 8%, rgba(197, 142, 174, .19), transparent 48%),
+    radial-gradient(ellipse at 50% 95%, rgba(35, 25, 42, .55), transparent 65%),
+    var(--bo-bg);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: .1px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.black-orbit::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.black-orbit *,
+.black-orbit *::before,
+.black-orbit *::after {
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.black-orbit button,
+.black-orbit input {
+  font: inherit;
+}
+
+.bo-atmosphere {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: rgba(244, 234, 255, .07);
+}
+
+.bo-atmosphere span {
+  position: absolute;
+  font-size: 75px;
+}
+
+.bo-atmosphere span:nth-child(1) {
+  top: 22%;
+  right: -22px;
+}
+
+.bo-atmosphere span:nth-child(2) {
+  top: 57%;
+  left: -30px;
+  font-size: 90px;
+}
+
+.bo-atmosphere span:nth-child(3) {
+  right: 12%;
+  bottom: 8%;
+  font-size: 52px;
+}
+
+.bo-header {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 34px 1fr 34px;
+  align-items: center;
+  min-height: 40px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--bo-line);
+}
+
+.bo-back-button,
+.bo-balance-refresh {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--bo-line);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .035);
+  color: var(--bo-light);
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.bo-balance-refresh {
+  justify-self: end;
+}
+
+.bo-brand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: var(--bo-light);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 2.5px;
+}
+
+.bo-brand > span:last-child > span {
+  color: var(--bo-accent);
+}
+
+.bo-brand-mark {
+  color: var(--bo-accent);
+  font-size: 17px;
+}
+
+.bo-main {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding-bottom: 20px;
+}
+
+.bo-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 25px 0 20px;
+  text-align: center;
+}
+
+.bo-orbit-emblem {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 16px;
+}
+
+.bo-emblem-ring {
+  position: absolute;
+  border: 1px solid rgba(197, 142, 174, .42);
+  border-radius: 50%;
+}
+
+.ring-one {
+  width: 62px;
+  height: 62px;
+}
+
+.ring-two {
+  width: 43px;
+  height: 43px;
+  border-color: rgba(244, 234, 255, .23);
+}
+
+.bo-emblem-core {
+  color: var(--bo-light);
+  font-size: 27px;
+}
+
+.bo-emblem-dot {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  color: var(--bo-accent);
+  font-size: 27px;
+}
+
+.bo-eyebrow {
+  color: var(--bo-accent);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2px;
+}
+
+.bo-hero h1 {
+  margin: 7px 0 4px;
+  color: var(--bo-light);
+  font-size: 25px;
+  font-weight: 500;
+  letter-spacing: 1.5px;
+}
+
+.bo-hero p {
+  margin: 0;
+  color: var(--bo-muted);
+  font-size: 11px;
+  letter-spacing: .35px;
+}
+
+.bo-wallet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 58px;
+  padding: 12px 15px;
+  border-top: 1px solid var(--bo-line);
+  border-bottom: 1px solid var(--bo-line);
+}
+
+.bo-wallet-label {
+  color: var(--bo-muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+}
+
+.bo-wallet-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--bo-light);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.bo-wallet-value span {
+  color: var(--bo-accent);
+  font-size: 17px;
+}
+
+.bo-error {
+  position: absolute;
+  margin-top: 38px;
+  color: #e5a0b3;
+  font-size: 9px;
+}
+
+.bo-bet-panel {
+  margin-top: 20px;
+  padding: 15px;
+  border: 1px solid var(--bo-line);
+  border-radius: 13px;
+  background: var(--bo-panel);
+}
+
+.bo-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--bo-light);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+}
+
+.bo-muted {
+  color: var(--bo-muted);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: .8px;
+}
+
+.bo-bet-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 13px;
+}
+
+.bo-bet-control > button {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border: 1px solid var(--bo-line);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .035);
+  color: var(--bo-light);
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.bo-bet-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--bo-accent);
+}
+
+.bo-bet-value > span {
+  font-size: 16px;
+}
+
+.bo-bet-value input {
+  width: 82px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--bo-light);
+  font-size: 23px;
+  text-align: center;
+}
+
+.bo-bet-value input::-webkit-inner-spin-button,
+.bo-bet-value input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.bo-bet-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  margin-top: 13px;
+}
+
+.bo-bet-presets button {
+  min-height: 29px;
+  border: 1px solid var(--bo-line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .025);
+  color: var(--bo-muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.bo-bet-presets button.active {
+  border-color: rgba(197, 142, 174, .7);
+  background: rgba(197, 142, 174, .17);
+  color: var(--bo-light);
+}
+
+.bo-payout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bo-line);
+}
+
+.bo-payout > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bo-payout span {
+  color: var(--bo-muted);
+  font-size: 9px;
+}
+
+.bo-payout strong {
+  color: var(--bo-light);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.bo-bet-note {
+  margin: 12px 0 0;
+  color: rgba(244, 234, 255, .38);
+  font-size: 9px;
+  text-align: center;
+}
+
+.bo-mode-section {
+  margin-top: 22px;
+}
+
+.bo-mode-section > .bo-section-heading {
+  margin-bottom: 9px;
+}
+
+.bo-mode-card {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 61px;
+  margin-top: 7px;
+  padding: 10px 12px;
+  border: 1px solid var(--bo-line);
+  border-radius: 11px;
+  background: rgba(42, 31, 48, .32);
+  color: var(--bo-light);
+  text-align: left;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+
+.bo-mode-card:hover {
+  border-color: rgba(197, 142, 174, .45);
+  background: rgba(197, 142, 174, .09);
+}
+
+.bo-mode-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 12px;
+  border: 1px solid rgba(197, 142, 174, .22);
+  border-radius: 10px;
+  color: var(--bo-accent);
+  font-size: 19px;
+}
+
+.bo-mode-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bo-mode-copy strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.bo-mode-copy small {
+  color: var(--bo-muted);
+  font-size: 9px;
+}
+
+.bo-mode-arrow {
+  color: var(--bo-muted);
+  font-size: 16px;
+}
+
+.bo-game {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 420px;
+  min-height: 520px;
+  margin: 0 auto;
+  padding-top: 15px;
+}
+
+.bo-game-topline {
+  display: flex;
+  justify-content: space-between;
+  color: var(--bo-muted);
+  font-size: 9px;
+  letter-spacing: 1.2px;
+}
+
+.bo-game-topline b {
+  color: var(--bo-light);
+  font-weight: 500;
+}
+
+.bo-game-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 19px 0 14px;
+  color: var(--bo-muted);
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.bo-game-orbit {
+  color: var(--bo-accent);
+  font-size: 17px;
+}
+
+.bo-table {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-around;
+  min-height: 365px;
+  padding: 20px 12px;
+  border: 1px solid rgba(197, 142, 174, .23);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at center, rgba(105, 75, 105, .28), rgba(31, 25, 39, .58) 75%);
+  box-shadow: inset 0 0 45px rgba(0, 0, 0, .13);
+}
+
+.bo-player-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 13px;
+}
+
+.bo-player-label {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 9px;
+}
+
+.bo-seat-symbol {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border: 1px solid var(--bo-line);
+  border-radius: 50%;
+  color: var(--bo-accent);
+  font-size: 13px;
+}
+
+.bo-player-label > div:not(.bo-score) {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bo-player-label strong {
+  color: var(--bo-light);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+}
+
+.bo-player-label small {
+  color: var(--bo-muted);
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+
+.bo-score {
+  margin-left: auto;
+  color: var(--bo-light);
+  font-size: 17px;
+}
+
+.bo-cards {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 98px;
+}
+
+.bo-card {
+  position: relative;
+  display: flex;
+  flex: 0 1 63px;
+  align-items: center;
+  justify-content: center;
+  width: 63px;
+  height: 92px;
+  max-width: 63px;
+  border: 1px solid rgba(244, 234, 255, .55);
+  border-radius: 9px;
+  background: linear-gradient(145deg, #f5edf5, #ded0e0);
+  color: #4d3a55;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, .2);
+  animation: bo-card-appear .28s ease both;
+}
+
+.bo-card-rose {
+  color: #a65f83;
+}
+
+.bo-card-corner {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.bo-card-corner strong {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.bo-card-corner-bottom {
+  top: auto;
+  right: 6px;
+  bottom: 5px;
+  left: auto;
+  transform: rotate(180deg);
+}
+
+.bo-card-center {
+  font-size: 29px;
+}
+
+.bo-card-hidden {
+  flex-direction: column;
+  gap: 8px;
+  border-color: rgba(197, 142, 174, .55);
+  background:
+    radial-gradient(circle at center, rgba(197, 142, 174, .2), transparent 65%),
+    linear-gradient(145deg, #57435f, #30263c);
+  color: var(--bo-light);
+}
+
+.bo-card-orbit {
+  font-size: 25px;
+  color: var(--bo-accent);
+}
+
+.bo-card-orbit.small {
+  font-size: 13px;
+  color: rgba(244, 234, 255, .65);
+}
+
+.bo-card-back-name {
+  color: rgba(244, 234, 255, .7);
+  font-size: 5px;
+  letter-spacing: 1.2px;
+}
+
+.bo-table-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: rgba(197, 142, 174, .6);
+  font-size: 10px;
+}
+
+.bo-table-divider i {
+  width: 22px;
+  height: 1px;
+  background: var(--bo-line);
+}
+
+.bo-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-top: 15px;
+}
+
+.bo-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 43px;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+  cursor: pointer;
+}
+
+.bo-hit {
+  border: 1px solid rgba(197, 142, 174, .65);
+  background: rgba(197, 142, 174, .2);
+  color: var(--bo-light);
+}
+
+.bo-stand {
+  border: 1px solid var(--bo-line);
+  background: rgba(255, 255, 255, .045);
+  color: var(--bo-light);
+}
+
+.bo-actions button span {
+  color: var(--bo-accent);
+  font-size: 14px;
+}
+
+.bo-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 15px;
+  padding: 17px;
+  border: 1px solid var(--bo-line);
+  border-radius: 13px;
+  background: rgba(42, 31, 48, .45);
+  text-align: center;
+}
+
+.bo-result-symbol {
+  color: var(--bo-accent);
+  font-size: 25px;
+}
+
+.bo-result-title {
+  margin-top: 7px;
+  color: var(--bo-light);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 1.5px;
+}
+
+.bo-result p {
+  margin: 5px 0;
+  color: var(--bo-muted);
+  font-size: 10px;
+}
+
+.bo-result-score {
+  margin: 7px 0 14px;
+  color: var(--bo-light);
+  font-size: 20px;
+}
+
+.bo-result-score span {
+  margin: 0 10px;
+  color: var(--bo-accent);
+}
+
+.bo-primary-button {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid rgba(197, 142, 174, .65);
+  border-radius: 9px;
+  background: rgba(197, 142, 174, .2);
+  color: var(--bo-light);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+}
+
+.bo-text-button {
+  margin-top: 11px;
+  padding: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--bo-muted);
+  font-size: 9px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.bo-game-footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 17px;
+  padding-bottom: 4px;
+  color: rgba(244, 234, 255, .35);
+  font-size: 8px;
+  letter-spacing: 1.2px;
+}
+
+.bo-owner-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  padding: 65px 8px 20px;
+  text-align: center;
+}
+
+.bo-owner-emblem {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 20px;
+  border: 1px solid rgba(197, 142, 174, .4);
+  border-radius: 50%;
+  background: rgba(197, 142, 174, .08);
+  color: var(--bo-accent);
+  font-size: 34px;
+}
+
+.bo-owner-screen h2 {
+  margin: 10px 0 7px;
+  color: var(--bo-light);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.bo-owner-screen > p {
+  max-width: 260px;
+  margin: 0;
+  color: var(--bo-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.bo-owner-bet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 25px 0 15px;
+  padding: 15px;
+  border-top: 1px solid var(--bo-line);
+  border-bottom: 1px solid var(--bo-line);
+  color: var(--bo-muted);
+  font-size: 9px;
+  letter-spacing: 1.2px;
+}
+
+.bo-owner-bet strong {
+  color: var(--bo-light);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.bo-coming-soon {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 20px;
+  color: var(--bo-muted);
+  font-size: 8px;
+  letter-spacing: 1.3px;
+}
+
+.bo-coming-soon span {
+  color: var(--bo-accent);
+  font-size: 14px;
+}
+
+@keyframes bo-card-appear {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 380px) {
+  .black-orbit {
+    padding: 13px;
+  }
+
+  .bo-hero {
+    padding-top: 19px;
+  }
+
+  .bo-table {
+    min-height: 345px;
+    padding: 16px 8px;
+  }
+
+  .bo-card {
+    flex-basis: 56px;
+    width: 56px;
+    height: 83px;
+  }
+
+  .bo-cards {
+    gap: 5px;
+    min-height: 88px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bo-card {
+    animation: none;
+  }
+}
+/* OJack вЂ” Nunito font */
+.black-orbit,
+.black-orbit * {
+    font-family: 'Nunito', sans-serif !important;
+}
+/* OJACK COMPACT LOWERCASE */
+.black-orbit,
+.black-orbit * {
+    text-transform: lowercase !important;
+}
+
+.black-orbit {
+    padding: 10px !important;
+}
+
+.bo-hero {
+    padding: 13px 0 9px !important;
+}
+
+.bo-hero-symbol {
+    margin-bottom: 7px !important;
+}
+
+.bo-hero h1 {
+    margin: 4px 0 2px !important;
+}
+
+.bo-wallet {
+    min-height: 48px !important;
+    padding: 8px 12px !important;
+}
+
+.bo-bet-panel {
+    margin-top: 9px !important;
+    padding: 10px !important;
+}
+
+.bo-bet-control {
+    margin-top: 7px !important;
+}
+
+.bo-bet-presets {
+    margin-top: 7px !important;
+}
+
+.bo-payout {
+    margin-top: 8px !important;
+    padding-top: 8px !important;
+}
+
+.bo-bet-note {
+    margin-top: 7px !important;
+}
+
+.bo-mode-section {
+    margin-top: 10px !important;
+}
+
+.bo-mode-card {
+    min-height: 49px !important;
+    margin-top: 5px !important;
+    padding: 7px 9px !important;
+}
+
+.bo-game {
+    padding-top: 8px !important;
+}
+
+.bo-game-intro {
+    margin: 11px 0 8px !important;
+}
+
+.bo-table {
+    min-height: 310px !important;
+    margin-top: 7px !important;
+    padding: 10px 8px !important;
+}
+
+.bo-player-area {
+    gap: 5px !important;
+}
+
+.bo-cards {
+    min-height: 88px !important;
+}
+
+.bo-actions {
+    margin-top: 9px !important;
+}
+
+.bo-result {
+    margin-top: 9px !important;
+    padding: 11px !important;
+}
+
+.bo-game-footer {
+    margin-top: 9px !important;
+}
+
+.bo-owner-screen {
+    padding-top: 30px !important;
+}
+/* OJACK BET PANEL ALIGNMENT */
+.bo-bet-note {
+    display: none !important;
+}
+
+.bo-payout {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 0 !important;
+}
+
+.bo-payout > div {
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+}
+
+.bo-payout > div:first-child {
+    text-align: center !important;
+}
+
+.bo-payout > div:last-child {
+    text-align: center !important;
+}
+/* BLACKORBIT SYMBOLS AND HERO SPACING */
+.bo-hero {
+    padding-top: 5px !important;
+    padding-bottom: 9px !important;
+}
+
+.bo-orbit-emblem {
+    margin-bottom: 5px !important;
+}
+
+.bo-eyebrow {
+    margin-top: 0 !important;
+}
+
+.bo-atmosphere span {
+    position: absolute;
+    color: rgba(244, 234, 255, .13) !important;
+    font-size: 27px;
+    pointer-events: none;
+}
+
+.bo-atmosphere span:nth-child(1) {
+    top: 17%;
+    left: 9%;
+}
+
+.bo-atmosphere span:nth-child(2) {
+    top: 31%;
+    right: 12%;
+    font-size: 34px;
+}
+
+.bo-atmosphere span:nth-child(3) {
+    top: 57%;
+    left: 15%;
+    font-size: 31px;
+}
+
+.bo-atmosphere span:nth-child(4) {
+    top: 72%;
+    right: 17%;
+    font-size: 25px;
+}
+/* star atmosphere and sharper typography */
+.bo-atmosphere {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.bo-atmosphere span {
+    position: absolute;
+    display: block;
+    color: rgba(244, 234, 255, .10) !important;
+    font-size: 76px !important;
+    font-weight: 400;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.bo-atmosphere span:nth-child(1)  { top: 5%; left: 4%; }
+.bo-atmosphere span:nth-child(2)  { top: 13%; right: 7%; font-size: 105px !important; }
+.bo-atmosphere span:nth-child(3)  { top: 27%; left: 24%; font-size: 48px !important; }
+.bo-atmosphere span:nth-child(4)  { top: 36%; right: 3%; }
+.bo-atmosphere span:nth-child(5)  { top: 47%; left: 8%; font-size: 110px !important; }
+.bo-atmosphere span:nth-child(6)  { top: 58%; right: 19%; font-size: 54px !important; }
+.bo-atmosphere span:nth-child(7)  { top: 68%; left: 39%; }
+.bo-atmosphere span:nth-child(8)  { top: 78%; right: 4%; font-size: 100px !important; }
+.bo-atmosphere span:nth-child(9)  { top: 88%; left: 13%; font-size: 55px !important; }
+.bo-atmosphere span:nth-child(10) { top: 21%; left: 65%; font-size: 42px !important; }
+.bo-atmosphere span:nth-child(11) { top: 73%; left: 72%; font-size: 48px !important; }
+.bo-atmosphere span:nth-child(12) { top: 93%; right: 36%; font-size: 65px !important; }
+
+.black-orbit {
+    font-family: 'Nunito', sans-serif !important;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+.black-orbit button,
+.black-orbit input,
+.black-orbit .bo-section-heading,
+.black-orbit .bo-wallet-label,
+.black-orbit .bo-payout span,
+.black-orbit .bo-payout strong,
+.black-orbit .bo-mode-copy,
+.black-orbit .bo-player-label,
+.black-orbit .bo-game-topline,
+.black-orbit .bo-result-title,
+.black-orbit .bo-result p {
+    font-weight: 600;
+    text-shadow: 0 0 .35px currentColor;
+}
+
+.black-orbit .bo-section-heading,
+.black-orbit .bo-wallet-label,
+.black-orbit .bo-payout span,
+.black-orbit .bo-player-label strong,
+.black-orbit .bo-game-topline,
+.black-orbit .bo-mode-copy small {
+    font-size: 10px;
+}
+
+.black-orbit .bo-payout strong,
+.black-orbit .bo-mode-copy strong {
+    font-size: 14px;
+}
+
+.black-orbit .bo-bet-value input {
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.black-orbit .bo-actions button,
+.black-orbit .bo-primary-button {
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.black-orbit .bo-hero h1 {
+    font-weight: 700;
+}
+
+/* MINIMAL ORBIT PATTERN */
+.black-orbit {
+    background-image:
+        radial-gradient(ellipse at 100% 12%,
+            transparent 0 105px,
+            rgba(244, 234, 255, .055) 106px 107px,
+            transparent 108px 130px,
+            rgba(244, 234, 255, .035) 131px 132px,
+            transparent 133px),
+        radial-gradient(ellipse at 0% 82%,
+            transparent 0 85px,
+            rgba(244, 234, 255, .045) 86px 87px,
+            transparent 88px 110px,
+            rgba(244, 234, 255, .03) 111px 112px,
+            transparent 113px),
+        linear-gradient(135deg,
+            rgba(255,255,255,.012),
+            transparent 45%,
+            rgba(255,255,255,.018));
+}
+
+/* Remove all floating symbols */
+.bo-atmosphere {
+    display: none !important;
+}
+
+/* Keep CHOOSE YOUR TABLE inside the panel */
+.bo-mode-section > .bo-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    gap: 6px;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.bo-mode-section > .bo-section-heading > span {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 9px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+}
+
+.bo-mode-section > .bo-section-heading > span:first-child {
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bo-mode-section > .bo-section-heading > span:last-child {
+    flex: 0 0 auto;
+}
+
+/* equal mode buttons */
+.bo-mode-section {
+    width: 100%;
+}
+
+.bo-mode-card {
+    width: 100%;
+    min-height: 58px !important;
+    height: 58px !important;
+    box-sizing: border-box;
+    padding: 10px 13px !important;
+    display: flex;
+    align-items: center;
+}
+
+.bo-mode-copy {
+    justify-content: center;
+    gap: 0 !important;
+}
+
+.bo-mode-copy strong {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: lowercase;
+}
+
+.bo-mode-card .bo-mode-icon {
+    flex: 0 0 36px;
+}
+
+
+/* FINAL BET AND HEADING SIZE ADJUSTMENTS */
+.black-orbit .bo-bet-value input {
+    font-size: 19px !important;
+}
+.black-orbit .bo-bet-control {
+    gap: 8px !important;
+}
+.black-orbit .bo-wallet-label,
+.black-orbit .bo-bet-panel > .bo-section-heading,
+.black-orbit .bo-mode-section > .bo-section-heading,
+.black-orbit .bo-mode-section > .bo-section-heading > span {
+    font-size: 10px !important;
+}
+/* ALIGN ONLY THREE SECTION LABELS WITH HERO TAGLINE */
+.black-orbit .bo-wallet-label,
+.black-orbit .bo-bet-panel > .bo-section-heading > span:first-child,
+.black-orbit .bo-mode-section > .bo-section-heading > span:first-child {
+    position: relative;
+    left: 20px;
+}
+/* MATCH THE THREE SECTION LABELS */
+.black-orbit .bo-wallet-label,
+.black-orbit .bo-bet-panel > .bo-section-heading > span:first-child,
+.black-orbit .bo-mode-section > .bo-section-heading > span:first-child {
+    position: relative;
+    left: 20px;
+    font-family: 'Nunito', sans-serif !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    letter-spacing: .35px !important;
+    color: var(--bo-muted) !important;
+    text-transform: lowercase !important;
+}
+/* PRECISE LEFT EDGE ALIGNMENT */
+.black-orbit .bo-wallet-label {
+    left: 0px !important;
+}
+
+.black-orbit .bo-bet-panel > .bo-section-heading > span:first-child {
+    left: 1px !important;
+}
+
+.black-orbit .bo-mode-section > .bo-section-heading > span:first-child {
+    left: 12px !important;
+}
+
+/* SYMMETRICAL PAYOUT COLUMNS */
+.black-orbit .bo-payout {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    box-sizing: border-box;
+}
+.black-orbit .bo-payout > div {
+    width: 100%;
+    min-width: 0;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+}
+/* COMPACT BOT GAME LAYOUT */
+.black-orbit .bo-game {
+    min-height: 0 !important;
+    padding-top: 4px !important;
+}
+.black-orbit .bo-game-intro {
+    margin: 6px 0 4px !important;
+}
+.black-orbit .bo-table {
+    min-height: 0 !important;
+    padding: 6px 8px !important;
+    justify-content: space-between !important;
+    gap: 5px !important;
+}
+.black-orbit .bo-player-area {
+    gap: 2px !important;
+}
+.black-orbit .bo-cards {
+    min-height: 78px !important;
+}
+.black-orbit .bo-table-divider {
+    margin: 2px 0 !important;
+}
+.black-orbit .bo-actions {
+    margin-top: 5px !important;
+}
+.black-orbit .bo-game-footer {
+    margin-top: 5px !important;
+}
+
+
+/* BLACKORBIT SEPARATE RESULT SCREEN */
+.black-orbit .bo-end-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 420px;
+    min-height: 100%;
+    margin: 0 auto;
+    padding: 28px 22px;
+    box-sizing: border-box;
+    text-align: center;
+}
+.black-orbit .bo-end-screen .bo-result-symbol {
+    margin-bottom: 17px;
+    font-size: 38px;
+}
+.black-orbit .bo-end-eyebrow {
+    color: var(--bo-muted);
+    font-size: 9px;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+}
+.black-orbit .bo-end-screen .bo-result-title {
+    margin-top: 0;
+    font-size: 21px;
+    letter-spacing: 2px;
+}
+.black-orbit .bo-end-message {
+    margin: 9px 0 0;
+    color: var(--bo-muted);
+    font-size: 12px;
+}
+.black-orbit .bo-end-screen .bo-result-score {
+    margin: 22px 0 30px;
+    font-size: 24px;
+}
+.black-orbit .bo-end-buttons {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 280px;
+}
+.black-orbit .bo-end-buttons .bo-primary-button {
+    width: 100%;
+}
+.black-orbit .bo-end-buttons .bo-text-button {
+    margin-top: 0;
+}
+.black-orbit .bo-end-buttons .bo-exit-button {
+    opacity: .7;
+}
+
+/* RESTORE RECTANGULAR CARDS */
+.black-orbit .bo-card {
+    width: 63px !important;
+    height: 92px !important;
+    flex-basis: 63px !important;
+    max-width: 63px !important;
+}
+@media (max-width: 600px) {
+    .black-orbit .bo-card {
+        width: 56px !important;
+        height: 83px !important;
+        flex-basis: 56px !important;
+        max-width: 56px !important;
+    }
+}
+/* SYMMETRIC TABLE LAYOUT */
+.black-orbit .bo-table{display:grid!important;grid-template-rows:minmax(0,1fr) 18px minmax(0,1fr)!important;flex:1 1 auto!important;min-height:320px!important;padding:14px 12px!important;gap:0!important;box-sizing:border-box!important}
+.black-orbit .bo-player-area{display:grid!important;grid-template-rows:22px minmax(92px,1fr)!important;gap:8px!important;min-height:0!important;padding:4px 0!important;align-items:stretch!important}
+.black-orbit .bo-you-area{grid-template-rows:minmax(92px,1fr) 22px!important}
+.black-orbit .bo-dealer-area .bo-player-label{grid-row:1!important}
+.black-orbit .bo-dealer-area .bo-cards{grid-row:2!important}
+.black-orbit .bo-you-area .bo-cards{grid-row:1!important}
+.black-orbit .bo-you-area .bo-player-label{grid-row:2!important}
+.black-orbit .bo-player-label{display:flex!important;align-items:center!important;width:100%!important;min-height:22px!important;margin:0!important}
+.black-orbit .bo-cards{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-height:92px!important;margin:0!important}
+.black-orbit .bo-table-divider{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:18px!important;margin:0!important;padding:0!important}
+.black-orbit .bo-actions{margin-top:10px!important}
+
+/* CENTERED TABLE AND NO SCROLL */
+.black-orbit .bo-game{height:100%!important;max-height:100%!important;min-height:0!important;overflow:hidden!important;box-sizing:border-box!important;padding-top:2px!important}
+.black-orbit .bo-game-topline{margin:2px 0!important;flex-shrink:0!important}
+.black-orbit .bo-table{flex:1 1 0!important;min-height:0!important;padding:5px 8px!important;grid-template-rows:minmax(0,1fr) 14px minmax(0,1fr)!important;gap:0!important}
+.black-orbit .bo-player-area{min-height:0!important;grid-template-rows:20px minmax(0,1fr)!important;gap:3px!important;padding:2px 0!important;justify-items:center!important}
+.black-orbit .bo-you-area{grid-template-rows:minmax(0,1fr) 20px!important}
+.black-orbit .bo-player-label{display:flex!important;justify-content:center!important;align-items:center!important;text-align:center!important;width:100%!important;margin:0 auto!important}
+.black-orbit .bo-cards{display:flex!important;justify-content:center!important;align-items:center!important;width:100%!important;min-height:0!important;margin:0 auto!important;gap:6px!important}
+.black-orbit .bo-table-divider{height:14px!important;min-height:14px!important}
+.black-orbit .bo-actions{margin-top:4px!important;flex-shrink:0!important}
+.black-orbit .bo-game-footer{margin-top:4px!important;flex-shrink:0!important}
+
+/* FORCE TRUE CENTER ALIGNMENT */
+.black-orbit .bo-table{display:grid!important;justify-items:center!important;align-items:stretch!important}
+.black-orbit .bo-player-area{width:100%!important;display:grid!important;justify-items:center!important;align-content:center!important;text-align:center!important}
+.black-orbit .bo-player-label{position:static!important;left:auto!important;right:auto!important;transform:none!important;justify-self:center!important;display:flex!important;flex-direction:row!important;justify-content:center!important;align-items:center!important;text-align:center!important;width:100%!important;margin-left:auto!important;margin-right:auto!important;padding:0!important}
+.black-orbit .bo-player-label>div{display:flex!important;justify-content:center!important;align-items:center!important;text-align:center!important}
+.black-orbit .bo-cards{position:static!important;left:auto!important;right:auto!important;transform:none!important;justify-self:center!important;display:flex!important;flex-direction:row!important;justify-content:center!important;align-items:center!important;width:100%!important;margin-left:auto!important;margin-right:auto!important;padding:0!important}
+.black-orbit .bo-cards .bo-card{flex-shrink:0!important}
+
+/* COMPACT RESULT SCREEN вЂ” NO SCROLL */
+.black-orbit .bo-end-screen{box-sizing:border-box!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;overflow:hidden!important;justify-content:center!important;padding:8px 12px!important;gap:0!important}
+.black-orbit .bo-end-screen .bo-result-symbol{margin:0 0 5px!important;font-size:32px!important;line-height:1.1!important}
+.black-orbit .bo-end-eyebrow{margin:0 0 5px!important;line-height:1.2!important}
+.black-orbit .bo-end-screen .bo-result-title{margin:0!important;line-height:1.2!important}
+.black-orbit .bo-end-message{margin:5px 0 0!important;line-height:1.3!important}
+.black-orbit .bo-end-screen .bo-result-score{margin:10px 0 12px!important;line-height:1.2!important}
+.black-orbit .bo-end-buttons{gap:6px!important;flex-shrink:0!important}
+.black-orbit .bo-end-buttons .bo-primary-button{min-height:40px!important}
+.black-orbit .bo-end-buttons .bo-text-button{margin:0!important}
+
+/* RESULT SCREEN TYPOGRAPHY */
+.black-orbit .bo-end-screen .bo-result-title {
+    font-size: 15px !important;
+    opacity: 0.55 !important;
+    letter-spacing: 1.5px !important;
+}
+.black-orbit .bo-end-screen .bo-end-eyebrow {
+    font-size: 14px !important;
+    letter-spacing: 2px !important;
+}
+.black-orbit .bo-end-screen .bo-result-amount { font-size: 15px !important; opacity: .55 !important; letter-spacing: 1.5px !important; margin-top: 4px !important; }
+
+.black-orbit .bo-end-screen .bo-result-title { color: #fff !important; font-size: 25px !important; font-weight: 800 !important; opacity: 1 !important; letter-spacing: 2px !important; }
+
+/* OWNER SCREEN - COMPACT LAYOUT */
+.black-orbit .bo-owner-screen {
+    padding-top: 30px !important;
+}
+.black-orbit .bo-owner-emblem {
+    margin-bottom: 10px !important;
+}
+.black-orbit .bo-owner-screen h2 {
+    margin: 5px 0 5px !important;
+    font-size: 23px !important;
+}
+.black-orbit .bo-owner-screen > p {
+    font-size: 13px !important;
+    line-height: 1.35 !important;
+}
+.black-orbit .bo-owner-bet {
+    gap: 5px !important;
+    margin: 12px 0 8px !important;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+}
+.black-orbit .bo-owner-bet > span {
+    font-size: 10px !important;
+}
+.black-orbit .bo-owner-bet strong {
+    font-size: 22px !important;
+}
+.black-orbit .bo-coming-soon {
+    margin-bottom: 10px !important;
+    font-size: 10px !important;
+}
+/* BLACKORBIT - CARD SLIDE ANIMATION */
+.black-orbit .bo-cards {
+    overflow: hidden !important;
+    min-width: 0 !important;
+}
+
+.black-orbit .bo-hand-track {
+    --bo-half-step: 31px;
+    --bo-negative-half-step: -31px;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    width: max-content !important;
+    flex: 0 0 auto !important;
+}
+
+.black-orbit .bo-hand-item {
+    flex: 0 0 auto !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+.black-orbit .bo-hand-track .bo-card {
+    animation: none !important;
+    flex-shrink: 0 !important;
+}
+
+.black-orbit .bo-hand-track-animating {
+    animation: bo-hand-slide 400ms cubic-bezier(.2,.75,.25,1) both !important;
+}
+
+.black-orbit .bo-hand-leaving {
+    animation: bo-card-leave 400ms ease both !important;
+}
+
+.black-orbit .bo-hand-entering {
+    animation: bo-card-enter 400ms ease both !important;
+}
+
+@keyframes bo-hand-slide {
+    from {
+        transform: translateX(var(--bo-half-step));
+    }
+    to {
+        transform: translateX(var(--bo-negative-half-step));
+    }
+}
+
+@keyframes bo-card-leave {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes bo-card-enter {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 380px) {
+    .black-orbit .bo-hand-track {
+        --bo-half-step: 28px;
+        --bo-negative-half-step: -28px;
+        gap: 4px !important;
+    }
+}
+/* PLAYER VS PLAYER */
+.black-orbit .bo-pvp-screen {
+  max-width: 390px;
+  padding-top: 22px !important;
+  padding-bottom: 18px !important;
+}
+
+.black-orbit .bo-pvp-error {
+  width: 100%;
+  margin: 10px 0;
+  text-align: center;
+}
+
+.black-orbit .bo-pvp-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 22px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--bo-line);
+  color: var(--bo-muted);
+  font-size: 10px;
+  letter-spacing: 1.3px;
+}
+
+.black-orbit .bo-pvp-list-heading button {
+  border: 0;
+  background: transparent;
+  color: var(--bo-accent);
+  font-size: 19px;
+  cursor: pointer;
+}
+
+.black-orbit .bo-pvp-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.black-orbit .bo-pvp-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  border: 1px solid var(--bo-line);
+  border-radius: 9px;
+  background: rgba(255,255,255,.035);
+}
+
+.black-orbit .bo-pvp-list-item > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+.black-orbit .bo-pvp-list-item strong {
+  color: var(--bo-light);
+  font-size: 16px;
+}
+
+.black-orbit .bo-pvp-list-item small {
+  color: var(--bo-muted);
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.black-orbit .bo-pvp-join {
+  min-width: 75px;
+  min-height: 34px;
+  border: 1px solid rgba(197,142,174,.6);
+  border-radius: 7px;
+  background: rgba(197,142,174,.16);
+  color: var(--bo-light);
+  font-size: 10px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.black-orbit .bo-pvp-join:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.black-orbit .bo-pvp-match {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.black-orbit .bo-pvp-match-top {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px;
+  border-top: 1px solid var(--bo-line);
+  border-bottom: 1px solid var(--bo-line);
+  color: var(--bo-muted);
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.black-orbit .bo-pvp-match-top strong {
+  color: var(--bo-light);
+}
+
+.black-orbit .bo-pvp-waiting-symbol {
+  margin-top: 24px;
+  color: var(--bo-accent);
+  font-size: 42px;
+}
+
+.black-orbit .bo-pvp-match h3 {
+  margin: 8px 0;
+  color: var(--bo-light);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.black-orbit .bo-pvp-match > p {
+  color: var(--bo-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.black-orbit .bo-pvp-hand {
+  width: 100%;
+  padding: 13px 0;
+}
+
+.black-orbit .bo-pvp-hand-label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  color: var(--bo-muted);
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.black-orbit .bo-pvp-hand-label strong {
+  color: var(--bo-light);
+}
+
+.black-orbit .bo-pvp-cards {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 92px;
+}
+
+.black-orbit .bo-pvp-turn {
+  margin: 12px 0 3px;
+  color: var(--bo-accent);
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  text-align: center;
+}
+
+.black-orbit .bo-pvp-finished {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 18px 8px;
+  text-align: center;
+}
+
+.black-orbit .bo-pvp-back {
+  margin-top: 18px;
+}
+
+
+
+
+========== src\App.jsx ==========
+
+import { useEffect, useRef, useState } from 'react';
+import { supabase } from './supabase';
+import StarPopping from './StarPopping';
+import { CosmicPixelBackground, CloudyPixelCharacter, PixelIcon } from './PixelArt';
+import Minesweeper from './Minesweeper';
+import DinoRunner from './DinoRunner';
+import BlackOrbit from './BlackOrbit';
+import './App.css';
+import { translateDOM } from './translations';
+
+const FEED_COOLDOWN = 20 * 60 * 1000;
+const WATER_COOLDOWN = 20 * 60 * 1000;
+const SLEEP_COOLDOWN = 2 * 60 * 60 * 1000;
+const STICKER_PREFIX = '[[sticker]]';
+
+const phrases = {
+  feed: ['Yummy! That was delicious!', 'My tummy is happy now!', 'A little treat made my day!', 'Nom nom! Thank you!'],
+  pet: ['I love your gentle pats!', 'That tickles!', 'More cuddles, please!', 'You make me feel safe.'],
+  water: ['That was so refreshing!', 'Ahh, just what I needed!', 'Thank you for the water!'],
+  sleep: ['Good night, my favourite people.', 'Time for a cozy little nap.', 'Sweet dreams...'],
+};
+
+const reactions = [
+  { emoji: '♡', icon: 'heart', label: 'Heart', sound: 'heart' },
+  { emoji: '✧', icon: 'sparkle', label: 'Sparkle', sound: 'sparkle' },
+  { emoji: '○', icon: 'water', label: 'Dewdrop', sound: 'circle' },
+  { emoji: '°｡', icon: 'bubbles', label: 'Bubbles', sound: 'soft' },
+];
+
+const moodletText = {
+  feed: ['Yum!', 'So tasty!', 'Thank you!'],
+  pet: ['Love!', 'More cuddles!', 'That tickles!'],
+  water: ['Refreshing!', 'Ahh!', 'Thank you!'],
+  sleep: ['Zzz...', 'Sweet dreams', 'Good night'],
+};
+
+function randomPhrase(action) {
+  const options = phrases[action] || [];
+  return options[Math.floor(Math.random() * options.length)] || '';
+}
+
+function randomMoodlet(action) {
+  const options = moodletText[action] || [];
+  const label = options[Math.floor(Math.random() * options.length)] || '';
+  return { label };
+}
+
+function wordsOnly(text) {
+  return String(text || '')
+    .replace(/[^\p{L}\p{N}\s!?.]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function formatRemaining(milliseconds) {
+  const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const restSeconds = seconds % 60;
+
+  if (hours > 0) {
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(restSeconds).padStart(2, '0')}`;
+  }
+
+  return `${String(minutes).padStart(2, '0')}:${String(restSeconds).padStart(2, '0')}`;
+}
+
+function App() {
+  const [page, setPage] = useState('home');
+  const [balanceRefreshKey, setBalanceRefreshKey] = useState(0);
+  const [language, setLanguage] = useState(() => localStorage.getItem('little-orbit-language') || 'en');
+  const [session, setSession] = useState(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authMode, setAuthMode] = useState('login');
+  const [authMessage, setAuthMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const [role, setRole] = useState(null);
+  const [world, setWorld] = useState(null);
+  const [pet, setPet] = useState(null);
+  const [ownersCount, setOwnersCount] = useState(0);
+  const [enteredCode, setEnteredCode] = useState('');
+
+  const [messages, setMessages] = useState([]);
+  const [messageText, setMessageText] = useState('');
+  const [recentReaction, setRecentReaction] = useState('');
+  const [actionAnimation, setActionAnimation] = useState('');
+  const [petMessage, setPetMessage] = useState('');
+  const [moodlet, setMoodlet] = useState(null);
+  const [isSleeping, setIsSleeping] = useState(false);
+  const [gameOutcome, setGameOutcome] = useState('');
+
+  const [currentTime, setCurrentTime] = useState(new Date());
+  const [phoneView, setPhoneView] = useState('chat');
+  const [alarmTime, setAlarmTime] = useState('');
+  const [alarmMessage, setAlarmMessage] = useState('');
+  const [alarmRinging, setAlarmRinging] = useState(false);
+
+  const [lastFedAt, setLastFedAt] = useState(null);
+  const [lastWateredAt, setLastWateredAt] = useState(null);
+  const [lastSleptAt, setLastSleptAt] = useState(null);
+
+  const audioContext = useRef(null);
+
+  useEffect(() => {
+    const cursor = document.createElement('div');
+    cursor.className = 'animated-star-pointer';
+    cursor.textContent = '✦';
+    document.body.appendChild(cursor);
+
+    let releaseTimer;
+
+    const move = (event) => {
+      cursor.style.left = `${event.clientX}px`;
+      cursor.style.top = `${event.clientY}px`;
+      cursor.classList.add('is-visible');
+    };
+
+    const press = (event) => {
+      if (event.button !== 0) return;
+      clearTimeout(releaseTimer);
+      cursor.classList.remove('is-pressed');
+      void cursor.offsetWidth;
+      cursor.classList.add('is-pressed');
+    };
+
+    const release = () => {
+      clearTimeout(releaseTimer);
+      releaseTimer = window.setTimeout(() => {
+        cursor.classList.remove('is-pressed');
+      }, 420);
+    };
+
+    const leave = () => {
+      cursor.classList.remove('is-visible', 'is-pressed');
+      clearTimeout(releaseTimer);
+    };
+
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerdown', press);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', leave);
+    document.addEventListener('mouseleave', leave);
+
+    return () => {
+      clearTimeout(releaseTimer);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerdown', press);
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', leave);
+      document.removeEventListener('mouseleave', leave);
+      cursor.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('little-orbit-language', language);
+
+    const root = document.querySelector('.app');
+    if (!root) return;
+
+    const applyTranslations = () => translateDOM(root, language);
+    applyTranslations();
+
+    const observer = new MutationObserver(applyTranslations);
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['placeholder', 'aria-label', 'title'],
+    });
+
+    return () => observer.disconnect();
+  }, [language]);
+
+  useEffect(() => {
+    const unlockAudio = () => {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+
+      if (!audioContext.current) {
+        audioContext.current = new AudioContextClass();
+      }
+
+      if (audioContext.current.state === 'suspended') {
+        audioContext.current.resume().catch(console.error);
+      }
+    };
+
+    window.addEventListener('pointerdown', unlockAudio);
+    window.addEventListener('touchstart', unlockAudio, { passive: true });
+
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('touchstart', unlockAudio);
+    };
+  }, []);
+
+  const lastAlarmTriggered = useRef('');
+  const channelRef = useRef(null);
+  const moodletTimer = useRef(null);
+  const reactionTimer = useRef(null);
+  const actionTimer = useRef(null);
+  const userId = session?.user?.id;
+  const [, setMessageClearVersion] = useState(0);
+  const messageClearKey = userId && world?.id ? `little-orbit-cleared-${userId}-${world.id}` : null;
+  const clearedAt = messageClearKey ? Number(window.localStorage.getItem(messageClearKey) || 0) : 0;
+  const visibleMessages = messages.filter((message) => new Date(message.created_at).getTime() > clearedAt);
+
+  const now = currentTime.getTime();
+
+  const getAudioContext = async () => {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!audioContext.current) audioContext.current = new AudioContextClass();
+    if (audioContext.current.state === 'suspended') await audioContext.current.resume();
+    return audioContext.current;
+  };
+
+  const playTone = async (frequency, duration = 0.16, volume = 0.07) => {
+    try {
+      const context = await getAudioContext();
+      if (!context) return;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(frequency, context.currentTime);
+      gain.gain.setValueAtTime(0.001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(volume, context.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + duration);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + duration + 0.02);
+    } catch (error) {
+      console.error('Could not play sound:', error);
+    }
+  };
+
+  const playHappySound = () => {
+    playTone(660, 0.12);
+    setTimeout(() => playTone(880, 0.18), 110);
+  };
+
+  const playPetSound = () => {
+    playTone(520, 0.08, 0.045);
+    setTimeout(() => playTone(780, 0.10, 0.05), 70);
+    setTimeout(() => playTone(660, 0.13, 0.045), 150);
+  };
+
+  const playSleepSound = () => {
+    playTone(523, 0.22, 0.045);
+    setTimeout(() => playTone(440, 0.28, 0.04), 210);
+    setTimeout(() => playTone(392, 0.42, 0.035), 470);
+  };
+
+  const playReactionSound = (emoji) => {
+    const sounds = {
+      '♡': [880, 660],
+      '✧': [1040, 1310],
+      '○': [523, 523, 659],
+      '°｡': [660, 784, 660],
+    };
+    const notes = sounds[emoji] || [660, 880];
+    notes.forEach((note, index) => {
+      setTimeout(() => playTone(note, 0.13, 0.055), index * 110);
+    });
+  };
+
+  const playMessageSound = () => {
+    playTone(740, 0.10, 0.13);
+    setTimeout(() => playTone(980, 0.13, 0.13), 95);
+  };
+
+  const showActionAnimation = (action) => {
+    setActionAnimation(action);
+    if (actionTimer.current) clearTimeout(actionTimer.current);
+    actionTimer.current = setTimeout(() => setActionAnimation(''), 1100);
+  };
+
+  const showMoodlet = (action, moodletData = randomMoodlet(action)) => {
+    const label = typeof moodletData === 'string'
+      ? wordsOnly(moodletData)
+      : wordsOnly(moodletData?.label || '');
+
+    setMoodlet({ id: `${Date.now()}-${Math.random()}`, action, label });
+    if (moodletTimer.current) clearTimeout(moodletTimer.current);
+    moodletTimer.current = setTimeout(() => setMoodlet(null), 1900);
+  };
+
+  const loadWorld = async () => {
+    const { data, error } = await supabase.rpc('get_world_state');
+
+    if (error) {
+      setWorld(null);
+      setPet(null);
+      setRole(null);
+      setPage('home');
+      return false;
+    }
+
+    setWorld(data.world);
+    setRole(data.my_role);
+    setPet(data.pet);
+    setOwnersCount(data.members?.length || 0);
+
+    setIsSleeping(Boolean(
+      data.pet?.last_slept_at &&
+      (!data.pet?.last_fed_at || new Date(data.pet.last_slept_at) > new Date(data.pet.last_fed_at)) &&
+      (!data.pet?.last_watered_at || new Date(data.pet.last_slept_at) > new Date(data.pet.last_watered_at)) &&
+      (!data.pet?.last_petted_at || new Date(data.pet.last_slept_at) > new Date(data.pet.last_petted_at))
+    ));
+
+    setPage('pet');
+    return true;
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) setSession(data.session);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      setSession(newSession);
+
+      if (!newSession) {
+        setWorld(null);
+        setPet(null);
+        setRole(null);
+        setMessages([]);
+        setPage('home');
+      }
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!session?.user) {
+      setWorld(null);
+      setPet(null);
+      return;
+    }
+
+    loadWorld();
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    const interval = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (!alarmTime) return;
+
+    const hours = String(currentTime.getHours()).padStart(2, '0');
+    const minutes = String(currentTime.getMinutes()).padStart(2, '0');
+    const today = `${currentTime.getFullYear()}-${currentTime.getMonth() + 1}-${currentTime.getDate()}`;
+    const alarmKey = `${today}-${hours}:${minutes}`;
+
+    if (`${hours}:${minutes}` === alarmTime && lastAlarmTriggered.current !== alarmKey) {
+      lastAlarmTriggered.current = alarmKey;
+      setAlarmRinging(true);
+      setAlarmMessage('Wake up! Your little Orbit is calling!');
+      setIsSleeping(false);
+    }
+  }, [currentTime, alarmTime]);
+
+  useEffect(() => {
+    if (!alarmRinging) return;
+
+    playTone(740, 0.24, 0.12);
+    const interval = setInterval(() => playTone(740, 0.24, 0.12), 900);
+
+    return () => clearInterval(interval);
+  }, [alarmRinging]);
+
+  useEffect(() => {
+    if (!world?.id || !userId) return;
+
+    let active = true;
+    const knownMessageIds = new Set();
+    let messagesInitialized = false;
+
+    const channel = supabase.channel(`world-${world.id}`, {
+      config: {
+        presence: { key: userId },
+        broadcast: { self: false },
+      },
+    });
+
+    channel
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'pets',
+        filter: `world_id=eq.${world.id}`,
+      }, (payload) => {
+        if (!active || !payload.new) return;
+
+        const updatedPet = payload.new;
+        setPet(updatedPet);
+
+        const latestSleep = updatedPet.last_slept_at
+          ? new Date(updatedPet.last_slept_at).getTime()
+          : 0;
+
+        const latestOther = Math.max(
+          updatedPet.last_fed_at ? new Date(updatedPet.last_fed_at).getTime() : 0,
+          updatedPet.last_watered_at ? new Date(updatedPet.last_watered_at).getTime() : 0,
+          updatedPet.last_petted_at ? new Date(updatedPet.last_petted_at).getTime() : 0,
+        );
+
+        setIsSleeping(latestSleep > latestOther);
+      })
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'messages',
+        filter: `world_id=eq.${world.id}`,
+      }, (payload) => {
+        if (!active) return;
+
+        setMessages((previous) => {
+          if (previous.some((item) => item.id === payload.new.id)) return previous;
+
+          if (payload.new.sender_id !== userId) {
+            if (payload.new.content?.startsWith(STICKER_PREFIX)) {
+              const emoji = payload.new.content.slice(STICKER_PREFIX.length);
+              playReactionSound(emoji);
+            } else {
+              playMessageSound();
+            }
+          }
+
+          return [...previous, payload.new].sort(
+            (a, b) => new Date(a.created_at) - new Date(b.created_at)
+          );
+        });
+      })
+      .on('broadcast', { event: 'pet_action' }, ({ payload }) => {
+        if (!active || !payload || payload.sender_id === userId) return;
+
+        setPetMessage(wordsOnly(payload.phrase || ''));
+        setIsSleeping(payload.action === 'sleep');
+        showActionAnimation(payload.action);
+        showMoodlet(payload.action, payload.moodlet);
+
+        if (payload.action === 'pet') {
+          playPetSound();
+        } else if (payload.action === 'sleep') {
+          playSleepSound();
+        } else {
+          playHappySound();
+        }
+      })
+      .on('presence', { event: 'sync' }, () => {
+        if (!active) return;
+        setOwnersCount(Object.keys(channel.presenceState()).length);
+      })
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          await channel.track({
+            user_id: userId,
+            role,
+            online_at: new Date().toISOString(),
+          });
+
+          if (active) {
+            setOwnersCount(Object.keys(channel.presenceState()).length);
+          }
+        }
+      });
+
+    channelRef.current = channel;
+
+    const loadMessages = async () => {
+      const { data, error } = await supabase
+        .from('messages')
+        .select('*')
+        .eq('world_id', world.id)
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      if (!error && active) {
+        const fetchedMessages = (data || []).reverse();
+
+        fetchedMessages.forEach((message) => {
+          const isNew = !knownMessageIds.has(message.id);
+
+          if (messagesInitialized && isNew && message.sender_id !== userId) {
+            if (message.content?.startsWith(STICKER_PREFIX)) {
+              playReactionSound(message.content.slice(STICKER_PREFIX.length));
+            } else {
+              playMessageSound();
+            }
+          }
+
+          knownMessageIds.add(message.id);
+        });
+
+        messagesInitialized = true;
+
+        setMessages((previous) => {
+          const merged = new Map(previous.map((message) => [message.id, message]));
+          fetchedMessages.forEach((message) => merged.set(message.id, message));
+          return [...merged.values()].sort(
+            (a, b) => new Date(a.created_at) - new Date(b.created_at)
+          );
+        });
+      }
+    };
+
+    loadMessages();
+
+    const messagesTimer = setInterval(loadMessages, 2000);
+
+    return () => {
+      active = false;
+      clearInterval(messagesTimer);
+
+      if (moodletTimer.current) clearTimeout(moodletTimer.current);
+      if (reactionTimer.current) clearTimeout(reactionTimer.current);
+      if (actionTimer.current) clearTimeout(actionTimer.current);
+
+      supabase.removeChannel(channel);
+      channelRef.current = null;
+    };
+  }, [world?.id, userId, role]);
+
+  useEffect(() => {
+    if (!pet) return;
+
+    setLastFedAt(pet.last_fed_at ? new Date(pet.last_fed_at).getTime() : null);
+    setLastWateredAt(pet.last_watered_at ? new Date(pet.last_watered_at).getTime() : null);
+    setLastSleptAt(pet.last_slept_at ? new Date(pet.last_slept_at).getTime() : null);
+  }, [pet]);
+
+  useEffect(() => () => {
+    if (moodletTimer.current) clearTimeout(moodletTimer.current);
+    if (reactionTimer.current) clearTimeout(reactionTimer.current);
+    if (actionTimer.current) clearTimeout(actionTimer.current);
+  }, []);
+
+  const feedRemaining = lastFedAt ? Math.max(0, FEED_COOLDOWN - (now - lastFedAt)) : 0;
+  const waterRemaining = lastWateredAt ? Math.max(0, WATER_COOLDOWN - (now - lastWateredAt)) : 0;
+  const sleepRemaining = lastSleptAt ? Math.max(0, SLEEP_COOLDOWN - (now - lastSleptAt)) : 0;
+
+  const authenticate = async (event) => {
+    event.preventDefault();
+    setErrorMessage('');
+    setAuthMessage('');
+    setBusy(true);
+
+    try {
+      if (authMode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({ email, password });
+        if (error) throw error;
+
+        setAuthMessage(!data.session
+          ? 'Check your email to confirm your account, then sign in.'
+          : 'Account created.');
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      }
+    } catch (error) {
+      setErrorMessage(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+  };
+
+  const createWorld = async () => {
+    setBusy(true);
+    setErrorMessage('');
+
+    try {
+      const { error } = await supabase.rpc('create_world');
+      if (error) throw error;
+      await loadWorld();
+    } catch (error) {
+      setErrorMessage(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const joinWorld = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setErrorMessage('');
+
+    try {
+      const { error } = await supabase.rpc('join_world', {
+        p_invite_code: enteredCode.trim().toUpperCase(),
+      });
+
+      if (error) throw error;
+      await loadWorld();
+    } catch (error) {
+      setErrorMessage(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const performAction = async (action) => {
+    if (ownersCount < 2 || alarmRinging) return;
+
+    const allowed =
+      (role === 'owner1' && ['feed', 'pet'].includes(action)) ||
+      (role === 'owner2' && ['water', 'sleep', 'pet'].includes(action));
+
+    if (
+      !allowed ||
+      (action === 'feed' && feedRemaining > 0) ||
+      (action === 'water' && waterRemaining > 0) ||
+      (action === 'sleep' && sleepRemaining > 0)
+    ) {
+      return;
+    }
+
+    setErrorMessage('');
+
+    try {
+      const { data, error } = await supabase.rpc('perform_pet_action', {
+        p_action: action,
+      });
+
+      if (error) throw error;
+
+      const phrase = wordsOnly(randomPhrase(action));
+      const moodletData = randomMoodlet(action);
+
+      setPet(data);
+      setPetMessage(phrase);
+      setIsSleeping(action === 'sleep');
+      showMoodlet(action, moodletData);
+      showActionAnimation(action);
+
+      await channelRef.current?.send({
+        type: 'broadcast',
+        event: 'pet_action',
+        payload: {
+          action,
+          phrase,
+          moodlet: moodletData,
+          sender_id: userId,
+        },
+      });
+
+      if (action === 'pet') {
+        playPetSound();
+      } else if (action === 'sleep') {
+        playSleepSound();
+      } else {
+        playHappySound();
+      }
+    } catch (error) {
+      setErrorMessage(error.message);
+    }
+  };
+
+  const playSentMessageSound = () => {
+    playTone(520, 0.055, 0.025);
+  };
+
+  const sendMessage = async (event) => {
+    event.preventDefault();
+
+    const content = messageText.trim();
+    if (!content) return;
+
+    setErrorMessage('');
+
+    try {
+      const { data, error } = await supabase.rpc('send_world_message', {
+        p_content: content,
+      });
+
+      if (error) {
+        setErrorMessage(error.message);
+        return;
+      }
+
+      if (!data) {
+        setErrorMessage('Message was not returned by the server.');
+        return;
+      }
+
+      playSentMessageSound();
+      setMessageText('');
+    } catch (error) {
+      setErrorMessage(error.message || String(error));
+    }
+  };
+
+  const sendReaction = async (emoji) => {
+    const { error } = await supabase.rpc('send_world_message', {
+      p_content: `${STICKER_PREFIX}${emoji}`,
+    });
+
+    if (error) {
+      setErrorMessage(error.message);
+      return;
+    }
+
+    setRecentReaction(emoji);
+    playReactionSound(emoji);
+
+    if (reactionTimer.current) clearTimeout(reactionTimer.current);
+    reactionTimer.current = setTimeout(() => setRecentReaction(''), 2300);
+  };
+
+  const setAlarm = async () => {
+    if (!alarmTime) {
+      setAlarmMessage('Please choose a time first.');
+      return;
+    }
+
+    try {
+      await getAudioContext();
+      setAlarmRinging(false);
+      lastAlarmTriggered.current = '';
+      setAlarmMessage(`Your alarm is set for ${alarmTime}.`);
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const stopAlarm = () => {
+    setAlarmRinging(false);
+    setAlarmMessage('Alarm turned off.');
+  };
+
+  const clearAlarm = () => {
+    setAlarmTime('');
+    setAlarmRinging(false);
+    setAlarmMessage('Your alarm has been cancelled.');
+    lastAlarmTriggered.current = '';
+  };
+
+  const canAct = ownersCount === 2 && !alarmRinging;
+
+  const handleGameEvent = (outcome) => {
+    if (outcome === 'ready') {
+      setGameOutcome('');
+      setMoodlet(null);
+      setPetMessage('');
+      return;
+    }
+
+    if (outcome === 'lost') {
+      setGameOutcome('lost');
+      setPetMessage(wordsOnly('Brr'));
+      showMoodlet('pet', { label: 'Eek' });
+      playTone(260, 0.22, 0.08);
+      return;
+    }
+
+    if (outcome === 'won') {
+      const praises = ['Woohoo', 'Wheee', 'Yippee', 'Whoop', 'Yahoo'];
+      setGameOutcome('won');
+      setPetMessage(praises[Math.floor(Math.random() * praises.length)]);
+      showMoodlet('pet', { label: 'Yay' });
+      playHappySound();
+    }
+  };
+
+  const handleCalmCloudy = () => {
+    if (gameOutcome !== 'lost' || alarmRinging) return;
+
+    if (moodletTimer.current) {
+      clearTimeout(moodletTimer.current);
+      moodletTimer.current = null;
+    }
+
+    setGameOutcome('');
+    setMoodlet(null);
+    setPetMessage('You calmed Cloudy');
+    playHappySound();
+  };
+
+  const timeText = currentTime.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const renderReactionIcon = (token, size = 22) => {
+    const found = reactions.find((r) => r.emoji === token);
+    if (found) {
+      return <PixelIcon name={found.icon} size={size} />;
+    }
+    return <PixelIcon name="heart" size={size} />;
+  };
+
+  return (
+    <div className="app">
+      <CosmicPixelBackground />
+
+      <header className="topbar">
+        <button className="brand" onClick={() => setPage(world ? 'pet' : 'home')}>
+          little <span>orbit.</span>
+        </button>
+
+        <button
+          type="button"
+          className="language-toggle"
+          onClick={() => setLanguage((value) => (value === 'en' ? 'ru' : 'en'))}
+        >
+          {language.toUpperCase()}
+        </button>
+
+        {session && (
+          <button className="back-button signout-button" onClick={signOut}>
+            sign out
+          </button>
+        )}
+      </header>
+
+      {!session && (
+        <main className="home-page">
+          <section className="welcome">
+            <div className="decorative-star">
+              <PixelIcon name="sparkle" size={28} />
+            </div>
+            <p className="eyebrow">A LITTLE PLACE OF YOUR OWN</p>
+            <h1>
+              Two hearts.
+              <br />
+              <span>One little world.</span>
+            </h1>
+            <p className="subtitle">
+              A tiny universe you create and care for together.
+              <br />
+              Always a little closer, even from afar.
+            </p>
+          </section>
+
+          <section className="entry-card">
+            <div className="card-symbol">
+              <PixelIcon name="sparkle" size={26} />
+            </div>
+            <h2>{authMode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
+            <p>Sign in or create an account to enter your little world.</p>
+
+            <form onSubmit={authenticate}>
+              <input
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="Email address"
+                required
+              />
+
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Password"
+                minLength={8}
+                required
+              />
+
+              <button className="primary-button" type="submit" disabled={busy}>
+                {busy ? 'Please wait...' : authMode === 'login' ? 'Sign in' : 'Create account'}
+              </button>
+            </form>
+
+            <button
+              className="secondary-button"
+              onClick={() => {
+                setAuthMode(authMode === 'login' ? 'signup' : 'login');
+                setAuthMessage('');
+                setErrorMessage('');
+              }}
+            >
+              {authMode === 'login' ? 'Create a new account' : 'I already have an account'}
+            </button>
+
+            {authMessage && <p className="feedback-message">{authMessage}</p>}
+            {errorMessage && <p className="feedback-message error-message">{errorMessage}</p>}
+          </section>
+        </main>
+      )}
+
+      {session && !world && page === 'home' && (
+        <main className="home-page">
+          <section className="entry-card">
+            <div className="card-symbol">
+              <PixelIcon name="sparkle" size={26} />
+            </div>
+            <h2>Begin your story</h2>
+            <p>Create a shared world or join the one waiting for you.</p>
+
+            <button className="primary-button" onClick={createWorld} disabled={busy}>
+              {busy ? 'Please wait...' : 'Create a world'}
+            </button>
+
+            <button className="secondary-button" onClick={() => setPage('code')}>
+              Join with an invite code
+            </button>
+
+            {errorMessage && <p className="feedback-message error-message">{errorMessage}</p>}
+          </section>
+        </main>
+      )}
+
+      {session && !world && page === 'code' && (
+        <main className="code-page">
+          <section className="code-card">
+            <div className="decorative-star">
+              <PixelIcon name="sparkle" size={28} />
+            </div>
+            <p className="eyebrow">YOUR INVITATION</p>
+            <h1>Come a little closer.</h1>
+            <p className="subtitle">Enter the invite code shared with you.</p>
+
+            <form onSubmit={joinWorld}>
+              <input
+                value={enteredCode}
+                onChange={(event) => setEnteredCode(event.target.value)}
+                placeholder="Enter invite code"
+                aria-label="Invite code"
+              />
+
+              <button className="primary-button" type="submit" disabled={busy}>
+                {busy ? 'Joining...' : 'Join the world'}
+              </button>
+            </form>
+
+            {errorMessage && <p className="feedback-message error-message">{errorMessage}</p>}
+
+            <button className="back-button" onClick={() => setPage('home')}>
+              Back
+            </button>
+          </section>
+        </main>
+      )}
+
+      {session && world && page === 'pet' && (
+        <main className="pet-page">
+          <p className="eyebrow">YOUR SHARED LITTLE UNIVERSE</p>
+          <h1>A world of your own.</h1>
+
+          <div className="owners-panel">
+            <div className={`owner ${role === 'owner1' ? 'active-owner' : ''}`}>
+              <div className="owner-icon">
+                <PixelIcon name="heart" size={16} />
+              </div>
+              <span>OWNER ONE</span>
+              <small>{ownersCount === 2 ? 'Together' : role === 'owner1' ? 'Here' : 'Waiting'}</small>
+            </div>
+
+            <div className="owners-divider">
+              <PixelIcon name="sparkle" size={18} />
+            </div>
+
+            <div className={`owner ${role === 'owner2' ? 'active-owner' : ''}`}>
+              <div className="owner-icon">
+                <PixelIcon name="heart" size={16} />
+              </div>
+              <span>OWNER TWO</span>
+              <small>{ownersCount === 2 ? 'Together' : role === 'owner2' ? 'Here' : 'Waiting'}</small>
+            </div>
+          </div>
+
+          <div className="pet-tools-layout">
+            <div className="left-tools-column">
+              <section className="clock-panel alarm-panel">
+                <p className="eyebrow">LOCAL TIME</p>
+                <div className="clock-display">{timeText}</div>
+
+                <div className="alarm-box">
+                  <label htmlFor="alarm-time">Set a little alarm</label>
+
+                  <input
+                    id="alarm-time"
+                    type="time"
+                    value={alarmTime}
+                    onChange={(event) => setAlarmTime(event.target.value)}
+                  />
+
+                  <button className="primary-button" onClick={setAlarm}>
+                    set alarm
+                  </button>
+
+                  {alarmTime && !alarmRinging && (
+                    <button className="secondary-button" onClick={clearAlarm}>
+                      Cancel alarm
+                    </button>
+                  )}
+
+                  {alarmRinging && (
+                    <button className="primary-button" onClick={stopAlarm}>
+                      Stop alarm
+                    </button>
+                  )}
+
+                  {alarmMessage && (
+                    <p className={alarmRinging ? 'alarm-ringing' : 'alarm-message'}>
+                      {alarmMessage}
+                    </p>
+                  )}
+                </div>
+              </section>
+
+              <StarPopping worldId={world.id} userId={userId} balanceRefreshKey={balanceRefreshKey} />
+            </div>
+
+            <section className={`pet-room ${ownersCount < 2 ? 'lonely-room' : ''}`}>
+              <div className="room-stars" aria-hidden="true">
+                <PixelIcon name="sparkle" size={14} />
+                <PixelIcon name="heart" size={14} />
+                <PixelIcon name="sparkle" size={14} />
+              </div>
+
+              <div className={`pet-container ${actionAnimation ? `action-${actionAnimation}` : ''}`}>
+                <div
+                  className={`pet ${isSleeping ? 'sleeping' : ownersCount < 2 ? 'sad-pet' : ''} ${alarmRinging ? 'alarmed-pet' : ''}`}
+                  onClick={handleCalmCloudy}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      handleCalmCloudy();
+                    }
+                  }}
+                  role={gameOutcome === 'lost' ? 'button' : undefined}
+                  tabIndex={gameOutcome === 'lost' ? 0 : undefined}
+                  aria-label={gameOutcome === 'lost' ? 'Calm Cloudy' : undefined}
+                  style={{ cursor: gameOutcome === 'lost' ? 'pointer' : 'default' }}
+                >
+                  <CloudyPixelCharacter
+                    mood={
+                      alarmRinging
+                        ? 'alarm'
+                        : gameOutcome === 'lost'
+                          ? 'lost'
+                          : gameOutcome === 'won'
+                            ? 'won'
+                            : isSleeping
+                              ? 'sleeping'
+                              : ownersCount < 2
+                                ? 'lonely'
+                                : 'happy'
+                    }
+                    action={actionAnimation}
+                  />
+                </div>
+
+                {moodlet && (
+                  <div key={moodlet.id} className={`moodlet moodlet-${moodlet.action}`}>
+                    <span>
+                      <PixelIcon name={moodlet.action} size={18} />
+                      <span>{moodlet.label}</span>
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <h2>Cloudy</h2>
+
+              <p className="pet-subtitle">
+                {alarmRinging
+                  ? 'Your little alarm is ringing.'
+                  : isSleeping
+                    ? 'Resting under the stars.'
+                    : ownersCount < 2
+                      ? 'Waiting for its favourite person.'
+                      : 'A little friend in your shared world.'}
+              </p>
+
+              <div className={`pet-status ${ownersCount === 2 ? 'status-happy' : ''}`}>
+                {alarmRinging
+                  ? 'ALARM RINGING'
+                  : isSleeping
+                    ? 'SLEEPING'
+                    : ownersCount < 2
+                      ? 'MISSING ITS OTHER HUMAN'
+                      : 'TOGETHER'}
+              </div>
+
+              
+
+              <section className="actions-section">
+                <p className="eyebrow">TAKE CARE OF YOUR LITTLE FRIEND</p>
+
+                <div className="pet-actions">
+                  <button
+                    disabled={!canAct || role !== 'owner1' || feedRemaining > 0}
+                    onClick={() => performAction('feed')}
+                  >
+                    <PixelIcon name="feed" size={20} />
+                    <span>feed</span>
+                    {feedRemaining > 0 && <small>{formatRemaining(feedRemaining)}</small>}
+                  </button>
+
+                  <button
+                    disabled={!canAct || !['owner1', 'owner2'].includes(role)}
+                    onClick={() => performAction('pet')}
+                  >
+                    <PixelIcon name="pet" size={20} />
+                    <span>pet</span>
+                  </button>
+
+                  <button
+                    disabled={!canAct || role !== 'owner2' || waterRemaining > 0}
+                    onClick={() => performAction('water')}
+                  >
+                    <PixelIcon name="water" size={20} />
+                    <span>give water</span>
+                    {waterRemaining > 0 && <small>{formatRemaining(waterRemaining)}</small>}
+                  </button>
+
+                  <button
+                    disabled={!canAct || role !== 'owner2' || sleepRemaining > 0}
+                    onClick={() => performAction('sleep')}
+                  >
+                    <PixelIcon name="sleep" size={20} />
+                    <span>put to sleep</span>
+                    {sleepRemaining > 0 && <small>{formatRemaining(sleepRemaining)}</small>}
+                  </button>
+                </div>
+
+                <div className="interaction-stars" aria-hidden="true">
+                  <PixelIcon name="sparkle" size={13} />
+                  <PixelIcon name="heart" size={13} />
+                  <PixelIcon name="sparkle" size={13} />
+                </div>
+
+                {!canAct && <p className="locked-message">Waiting for the other owner to join.</p>}
+                {errorMessage && <p className="feedback-message error-message">{errorMessage}</p>}
+              </section>
+            </section>
+
+            <aside className="phone-column">
+              <section className="phone-shell">
+                <div className="phone-camera" />
+
+                <div className="phone-screen">
+                  <div className={`phone-chat-view ${phoneView === 'chat' ? 'is-active' : ''}`}>
+                    <>
+                      <header className="phone-header">
+                        <span className="phone-header-symbol">
+                          <PixelIcon name="heart" size={18} />
+                        </span>
+                        <div className="phone-person-info">
+                          <strong>Your person</strong>
+                          <span className="phone-online" />
+                          <small>little orbit messages</small>
+                        </div>
+                        <button
+                          type="button"
+                          className="phone-clear-button"
+                          title="Clear my chat"
+                          aria-label="Clear messages on my side"
+                          disabled={!messageClearKey}
+                          onClick={() => {
+                            if (!messageClearKey || !window.confirm('Clear your message history? The other person will still see everything.')) return;
+                            window.localStorage.setItem(messageClearKey, String(Date.now()));
+                            setMessageClearVersion((value) => value + 1);
+                          }}
+                        >
+                          ×
+                        </button>
+                      </header>
+
+                      <div className="phone-date">A LITTLE NOTE BETWEEN TWO WORLDS</div>
+
+                      <div className="messages-list">
+                        {visibleMessages.length === 0 ? (
+                          <p className="empty-messages">Your little messages will appear here.</p>
+                        ) : (
+                          visibleMessages.map((message) => {
+                            const isSticker = message.content?.startsWith(STICKER_PREFIX);
+                            const sticker = isSticker
+                              ? message.content.slice(STICKER_PREFIX.length)
+                              : '';
+
+                            return (
+                              <div
+                                key={message.id}
+                                className={`message-item ${message.sender_id === userId ? 'my-message' : 'their-message'} ${isSticker ? 'sticker-message-item' : ''}`}
+                              >
+                                {isSticker ? (
+                                  <span className="message-sticker">
+                                    {renderReactionIcon(sticker, 26)}
+                                  </span>
+                                ) : (
+                                  message.content
+                                )}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      <form onSubmit={sendMessage} className="message-form">
+                        <input
+                          value={messageText}
+                          onChange={(event) => setMessageText(event.target.value)}
+                          placeholder="Write a little message..."
+                          maxLength={1000}
+                        />
+                        <button type="submit" disabled={!messageText.trim()} aria-label="Send message">
+                          <PixelIcon name="send" size={16} />
+                        </button>
+                      </form>
+
+                      <div className="phone-divider" />
+                      <p className="phone-reaction-label">SEND A LITTLE FEELING</p>
+
+                      <div className="reaction-grid">
+                        {reactions.map((reaction) => (
+                          <button
+                            key={reaction.emoji}
+                            className="reaction-button"
+                            disabled={ownersCount < 2}
+                            onClick={() => sendReaction(reaction.emoji)}
+                            aria-label={`Send ${reaction.label} reaction`}
+                            title={reaction.label}
+                          >
+                            <PixelIcon name={reaction.icon} size={22} />
+                          </button>
+                        ))}
+                      </div>
+
+                      {recentReaction && (
+                        <div key={recentReaction} className="phone-sticker" aria-live="polite">
+                          <span>{renderReactionIcon(recentReaction, 26)}</span>
+                        </div>
+                      )}
+
+                      <p className="reaction-hint">A tiny sound for your person.</p>
+                    </>
+                  </div>
+
+                  <div className={`phone-home-screen ${phoneView === 'home' ? 'is-active' : ''}`}>
+                    <div className="phone-home-clock">
+                      {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </div>
+                    <div className="phone-home-date">
+                      {currentTime.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
+                    </div>
+
+                    <div className="phone-app-grid">
+                      <button
+                        type="button"
+                        className="phone-app-icon"
+                        onClick={() => setPhoneView('chat')}
+                        aria-label="Open OMess"
+                      >
+                        <span className="phone-app-glyph">
+                          <PixelIcon name="app-chat" size={24} />
+                        </span>
+                        <span className="phone-app-name">OMess</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="phone-app-icon obom-app-icon"
+                        onClick={() => setPhoneView('minesweeper')}
+                        aria-label="Open OBom"
+                      >
+                        <span className="phone-app-glyph">
+                          <PixelIcon name="app-bomb" size={24} />
+                        </span>
+                        <span className="phone-app-name">OBom</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="phone-app-icon cloud-app-icon"
+                        onClick={() => setPhoneView('cloudrunner')}
+                        aria-label="Open ORun"
+                      >
+                        <span className="phone-app-glyph">
+                          <PixelIcon name="app-cloud" size={24} />
+                        </span>
+                        <span className="phone-app-name">ORun</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="phone-app-icon"
+                        onClick={() => setPhoneView('blackorbit')}
+                        aria-label="Open OJack"
+                      >
+                        <span className="phone-app-glyph">
+                          <PixelIcon name="app-spade" size={24} />
+                        </span>
+                        <span className="phone-app-name">OJack</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className={`phone-minesweeper-view ${phoneView === 'minesweeper' ? 'is-active' : ''}`}>
+                    <Minesweeper onHome={() => setPhoneView('home')} onGameEvent={handleGameEvent} />
+                  </div>
+
+                  <div className={`phone-cloud-runner-view ${phoneView === 'cloudrunner' ? 'is-active' : ''}`}>
+                    <DinoRunner onHome={() => setPhoneView('home')} />
+                  </div>
+
+                  <div className={`phone-black-orbit-view ${phoneView === 'blackorbit' ? 'is-active' : ''}`}>
+                    <BlackOrbit onHome={() => setPhoneView('home')} onBalanceUpdate={() => setBalanceRefreshKey((key) => key + 1)} />
+                  </div>
+
+                  <button
+                    type="button"
+                    className="phone-home-indicator"
+                    onClick={() => setPhoneView('home')}
+                    aria-label="Go to home screen"
+                  />
+                </div>
+              </section>
+
+              {errorMessage && <p className="feedback-message error-message">{errorMessage}</p>}
+            </aside>
+          </div>
+
+          <section className="invite-panel">
+            <p className="eyebrow">YOUR INVITATION</p>
+            <p>Share this code with your person.</p>
+            <div className="invite-code">{world.invite_code}</div>
+          </section>
+        </main>
+      )}
+    </div>
+  );
+}
+
+export default App;
+
+
+
+
+========== src\App.css ==========
+
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Silkscreen:wght@400;700&display=swap');
+
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  font-family: 'Nunito', sans-serif;
+  color: #eadfea;
+  background: #17131e;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 15% 12%, rgba(93, 60, 91, 0.28), transparent 36%),
+    radial-gradient(circle at 85% 78%, rgba(61, 67, 100, 0.22), transparent 38%),
+    #17131e;
+  background-attachment: fixed;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: 'Nunito', sans-serif;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+html,
+body,
+#root {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+#root::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* РњРёРіР°СЋС‰РёРµ РїРёРєСЃРµР»СЊРЅС‹Рµ С‚РѕС‡РєРё Рё СЃРѕР·РІРµР·РґРёСЏ РЅР° С„РѕРЅРµ */
+.cosmic-pixel-sky {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.sky-pixel-dot {
+  position: absolute;
+  background: #f5d8ee;
+  box-shadow: 0 0 8px rgba(245, 216, 238, 0.8);
+  animation: pixel-twinkle 2.6s steps(3, end) infinite;
+}
+
+.sky-constellation {
+  position: absolute;
+  overflow: visible;
+  opacity: 0.9;
+}
+
+.sky-constellation-star {
+  animation: pixel-twinkle 3.2s steps(3, end) infinite;
+}
+
+@keyframes pixel-twinkle {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+.pixel-ui-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 100vh;
+  padding: 0 28px 55px;
+  text-transform: lowercase;
+}
+
+.message-item,
+input,
+textarea {
+  text-transform: none;
+}
+
+/* Topbar */
+.topbar {
+  position: relative;
+  width: 100%;
+  max-width: 1440px;
+  height: 78px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid #352a3d;
+}
+
+.brand {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #eee0ec;
+  font-family: 'Silkscreen', 'Nunito', monospace;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-shadow: 0 3px 0 #261b2e;
+}
+
+.brand span {
+  color: #c58eae;
+}
+
+.language-toggle {
+  margin-left: auto;
+  margin-right: 12px;
+  border: 2px solid #d59ec0;
+  background: #a96f91;
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-family: 'Silkscreen', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  box-shadow: 0 3px 0 #4f3144;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.language-toggle:hover {
+  background: #bd86a7;
+  transform: translateY(-2px);
+}
+
+.signout-button {
+  margin: 0;
+  padding: 7px 12px;
+  border: 2px solid #493850;
+  border-radius: 10px;
+  background: #28212f;
+  color: #c9afc7;
+  font-family: 'Silkscreen', monospace;
+  font-size: 10px;
+  box-shadow: 0 3px 0 #17121d;
+}
+
+.signout-button:hover {
+  background: #352a3f;
+  color: #fff0fa;
+}
+
+/* Auth & Onboarding */
+.home-page,
+.code-page {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding-top: 64px;
+  text-align: center;
+}
+
+.welcome {
+  position: relative;
+  margin-bottom: 42px;
+}
+
+.decorative-star,
+.card-symbol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #c58eae;
+  margin-bottom: 16px;
+}
+
+.eyebrow {
+  color: #a88ca8;
+  font-family: 'Silkscreen', 'Nunito', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: lowercase;
+}
+
+.welcome h1,
+.code-card h1,
+.pet-page > h1 {
+  margin: 14px 0;
+  color: #eee0ec;
+  font-family: 'Silkscreen', 'Nunito', monospace;
+  font-size: clamp(26px, 3.6vw, 40px);
+  font-weight: 700;
+  line-height: 1.3;
+  text-shadow: 0 4px 0 #23192b;
+}
+
+.welcome h1 span {
+  color: #c58eae;
+}
+
+.subtitle {
+  color: #ad9caf;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.entry-card,
+.code-card,
+.actions-section,
+.invite-panel {
+  border: 2px solid #49394e;
+  border-radius: 16px;
+  background: rgba(40, 33, 47, 0.9);
+  box-shadow: 0 6px 0 #140f1b, 0 18px 45px rgba(0, 0, 0, 0.3);
+}
+
+.entry-card,
+.code-card {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 34px;
+}
+
+.entry-card h2 {
+  margin: 12px 0 8px;
+  font-family: 'Silkscreen', monospace;
+  font-size: 20px;
+  color: #eee0ec;
+}
+
+.entry-card p,
+.code-card p {
+  color: #ad9caf;
+  font-size: 13px;
+}
+
+.primary-button,
+.secondary-button {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-family: 'Silkscreen', 'Nunito', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.primary-button {
+  margin-top: 16px;
+  border: 2px solid #d59ec0;
+  background: #a96f91;
+  color: #fff5fb;
+  box-shadow: 0 4px 0 #57354b;
+}
+
+.primary-button:hover:not(:disabled) {
+  background: #bd86a7;
+  transform: translateY(-2px);
+}
+
+.secondary-button {
+  margin-top: 12px;
+  border: 2px solid #59445b;
+  background: #302638;
+  color: #d2b7ce;
+  box-shadow: 0 4px 0 #1c1523;
+}
+
+.secondary-button:hover:not(:disabled) {
+  background: #3b2d42;
+  transform: translateY(-2px);
+}
+
+.back-button {
+  margin-top: 22px;
+  padding: 8px 15px;
+  border: 0;
+  background: transparent;
+  color: #ad94aa;
+  font-family: 'Silkscreen', monospace;
+  font-size: 11px;
+}
+
+.entry-card form,
+.code-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.entry-card input,
+.code-card input,
+.alarm-box input {
+  width: 100%;
+  padding: 12px;
+  border: 2px solid #514052;
+  border-radius: 12px;
+  outline: none;
+  background: #211b29;
+  color: #eee0ec;
+  text-align: center;
+}
+
+.entry-card input:focus,
+.code-card input:focus,
+.alarm-box input:focus {
+  border-color: #c58eae;
+}
+
+.feedback-message {
+  color: #c5a9c1;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.error-message {
+  color: #e4a0ae;
+}
+
+/* Pet Page */
+.pet-page {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding-top: 28px;
+  text-align: center;
+}
+
+.pet-page > h1 {
+  margin: 8px 0 20px;
+  font-size: clamp(24px, 2.8vw, 34px);
+}
+
+.owners-panel {
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto 22px;
+  padding: 13px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  border: 2px solid #49394e;
+  border-radius: 16px;
+  background: rgba(40, 33, 47, 0.88);
+  box-shadow: 0 5px 0 #140f1b;
+}
+
+.owner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: #8f7d93;
+}
+
+.owner-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #5a4261;
+  border-radius: 10px;
+  background: #302437;
+}
+
+.owner span {
+  font-family: 'Silkscreen', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+
+.owner small {
+  font-size: 11px;
+}
+
+.active-owner {
+  color: #e7cee3;
+}
+
+.active-owner .owner-icon {
+  background: #573d57;
+  border-color: #c58eae;
+}
+
+.owners-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 3-Column Layout */
+.pet-tools-layout {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(195px, 0.68fr) minmax(430px, 2fr) minmax(245px, 0.68fr);
+  align-items: start;
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.left-tools-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* Clock & Alarm */
+.clock-panel {
+  width: 100%;
+  min-width: 0;
+  padding: 16px 12px;
+  border: 2px solid #49394e;
+  border-radius: 18px;
+  background: rgba(40, 33, 47, 0.88);
+  box-shadow: 0 5px 0 #140f1b;
+  text-align: center;
+}
+
+.clock-panel > .eyebrow {
+  margin: 0 0 4px;
+}
+
+.clock-display {
+  display: block;
+  margin: 4px 0 6px;
+  color: #eee0ec;
+  font-family: 'Silkscreen', monospace;
+  font-size: clamp(22px, 2vw, 28px);
+  letter-spacing: 1px;
+  text-shadow: 0 3px 0 #1d1625;
+}
+
+.alarm-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.alarm-box label {
+  color: #c5a9c1;
+  font-size: 12px;
+}
+
+.alarm-box input {
+  padding: 8px 6px;
+  font-family: 'Silkscreen', monospace;
+  font-size: 12px;
+  color-scheme: dark;
+}
+
+.alarm-box .primary-button,
+.alarm-box .secondary-button {
+  margin-top: 2px;
+  padding: 8px 6px;
+  font-size: 10px;
+}
+
+.alarm-message,
+.alarm-ringing {
+  color: #c5a9c1;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.alarm-ringing {
+  color: #e4a0ae;
+  font-weight: 700;
+}
+
+/* Star Popping Panel (Р·РІС‘Р·РґРѕС‡РєРё РЅРµ С‚СЂРѕРіР°РµРј) */
+.star-panel {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  padding: 15px 12px;
+  border: 2px solid #49394e;
+  border-radius: 18px;
+  background: rgba(40, 33, 47, 0.88);
+  box-shadow: 0 5px 0 #140f1b;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+.star-panel-heading {
+  order: 2;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  width: 100%;
+  margin: 12px 0 0;
+}
+
+.star-balance {
+  justify-self: start;
+  color: #eadfea;
+  font-family: 'Silkscreen', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.star-panel-title {
+  justify-self: center;
+  color: #a88ca8;
+  font-family: 'Silkscreen', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  white-space: nowrap;
+}
+
+.star-heading-spacer {
+  display: block;
+}
+
+.star-field {
+  order: 1;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.55 / 1;
+  min-height: 175px;
+  overflow: visible;
+  border: 2px solid #49394e;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(168, 140, 168, 0.14), transparent 65%),
+    linear-gradient(145deg, #211b29, #29202f);
+}
+
+.popping-star {
+  position: absolute;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 1;
+  text-shadow: 0 0 12px currentColor;
+  transform: translate(-50%, -50%);
+  scale: 1.25;
+  transition: transform 0.2s ease, filter 0.2s ease, scale 0.2s ease;
+  animation: star-appear 0.35s ease-out, star-glimmer 2.2s ease-in-out infinite;
+}
+
+.popping-star:hover {
+  z-index: 3;
+  scale: 1.4;
+  filter: brightness(1.5) drop-shadow(0 0 9px currentColor);
+  transform: translate(-50%, -50%) scale(1.25) rotate(12deg);
+}
+
+.special-star {
+  filter: drop-shadow(0 0 7px #eadfea);
+  animation: star-appear 0.35s ease-out, special-glimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes star-appear {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.2); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes star-glimmer {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+
+@keyframes special-glimmer {
+  0%, 100% { opacity: 0.7; filter: brightness(1); }
+  50% { opacity: 1; filter: brightness(1.6) drop-shadow(0 0 10px #eadfea); }
+}
+
+.star-pop-reward {
+  position: absolute;
+  z-index: 30;
+  transform: translate(-50%, -50%);
+  color: #f3d9ec;
+  font-family: 'Silkscreen', monospace;
+  font-size: 16px;
+  font-weight: 700;
+  pointer-events: none;
+  text-shadow: 0 0 12px rgba(243, 217, 236, 0.8);
+  animation: starRewardFloat 0.85s ease-out forwards;
+}
+
+@keyframes starRewardFloat {
+  0% { opacity: 0; transform: translate(-50%, -20%); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -150%); }
+}
+
+.star-shop-anchor {
+  position: absolute;
+  z-index: 500;
+  right: 8px;
+  bottom: 8px;
+}
+
+.star-shop-icon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #966a8e;
+  border-radius: 10px;
+  background: #493448;
+  color: #eadfea;
+  font-size: 16px;
+  box-shadow: 0 3px 0 #261a29;
+  transition: transform 0.15s ease;
+}
+
+.star-shop-icon:hover {
+  background: #5c425b;
+  transform: translateY(-2px);
+}
+
+.star-shop-popover {
+  position: absolute;
+  z-index: 600;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: min(260px, calc(100vw - 48px));
+  padding: 14px;
+  border: 2px solid #76536f;
+  border-radius: 14px;
+  background: #302638;
+  box-shadow: 0 6px 0 #18121f, 0 14px 35px rgba(0, 0, 0, 0.45);
+  text-align: left;
+}
+
+.star-shop-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: #eadfea;
+  font-family: 'Silkscreen', monospace;
+  font-size: 11px;
+}
+
+.star-shop-top strong {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.star-shop-top button {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: #c5a9c1;
+  font-size: 18px;
+}
+
+.star-shop-popover > p {
+  margin: 8px 0;
+  color: #ad9caf;
+  font-size: 11px;
+}
+
+.star-shop-popover textarea {
+  width: 100%;
+  min-height: 75px;
+  resize: vertical;
+  padding: 9px;
+  border: 2px solid #59445b;
+  border-radius: 10px;
+  outline: none;
+  background: #211b29;
+  color: #eee0ec;
+  font-size: 12px;
+}
+
+.star-shop-popover textarea:focus {
+  border-color: #c58eae;
+}
+
+.phrase-preview {
+  min-height: 38px;
+  margin-top: 8px;
+  padding: 9px;
+  border-radius: 9px;
+  background: #392c40;
+  color: #e8d6e5;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.phrase-cost {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  color: #ad9caf;
+  font-size: 10px;
+}
+
+.phrase-cost strong {
+  color: #eadfea;
+  white-space: nowrap;
+}
+
+.phrase-price-note {
+  display: block;
+  margin-top: 5px;
+  color: #907e96;
+  font-size: 9px;
+}
+
+.phrase-buy-button {
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px;
+  border: 2px solid #d59ec0;
+  border-radius: 10px;
+  background: #a96f91;
+  color: #ffffff;
+  font-family: 'Silkscreen', monospace;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.star-notice {
+  order: 3;
+  margin: 9px 0 0;
+  color: #d7b9d0;
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Fullscreen Star Phrase */
+.star-phrase-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  box-sizing: border-box;
+  padding: clamp(24px, 5vw, 72px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  z-index: 2147483000;
+  background: rgba(17, 12, 24, 0.97);
+}
+
+.fullscreen-star-message {
+  width: 100%;
+  min-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(22px, 5vh, 48px);
+  text-align: center;
+}
+
+.fullscreen-star-message p {
+  width: 100%;
+  margin: 0;
+  color: #fff0fa;
+  font-size: clamp(25px, 4.2vw, 60px);
+  line-height: 1.45;
+  font-weight: 500;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fullscreen-star-decoration {
+  color: #d9b2d0;
+  font-size: clamp(17px, 2vw, 25px);
+  letter-spacing: 12px;
+}
+
+.star-phrase-close {
+  position: fixed;
+  top: 18px;
+  right: 22px;
+  z-index: 2147483001;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: #ead8e8;
+  font-size: 34px;
+}
+
+/* Cloudy Room */
+.pet-room {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: 495px;
+  padding: 28px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  overflow: hidden;
+  border: 2px solid #59445e;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(167, 118, 166, 0.28), transparent 54%),
+    linear-gradient(155deg, rgba(48, 38, 56, 0.88), rgba(34, 27, 45, 0.85));
+  box-shadow: 0 7px 0 #140f1b, 0 18px 50px rgba(0, 0, 0, 0.28);
+}
+
+.lonely-room {
+  background:
+    radial-gradient(circle at 50% 48%, rgba(114, 88, 121, 0.2), transparent 54%),
+    linear-gradient(155deg, rgba(42, 35, 50, 0.88), rgba(29, 24, 38, 0.85));
+}
+
+.room-stars {
+  position: absolute;
+  top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pet-container {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 24px 0 4px;
+  min-height: 195px;
+}
+
+.cloudy-sprite-svg {
+  width: clamp(190px, 20vw, 248px);
+  height: auto;
+  filter: drop-shadow(0 10px 18px rgba(197, 142, 174, 0.26));
+}
+
+.cloudy-sprite.action-feed,
+.pixel-zzz {
+  animation: zzz-pulse 1.8s steps(2, end) infinite;
+}
+
+@keyframes zzz-pulse {
+  0%, 100% { opacity: 0.45; transform: translate(0, 0); }
+  50% { opacity: 1; transform: translate(2px, -2px); }
+}
+
+.pet-room h2 {
+  margin: 4px 0 4px;
+  color: #eee0ec;
+  font-family: 'Silkscreen', monospace;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-shadow: 0 3px 0 #261b2e;
+}
+
+.pet-subtitle {
+  margin: 4px 0 10px;
+  color: #c3b0c7;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.pet-status {
+  margin-top: 6px;
+  padding: 7px 14px;
+  border: 2px solid #59445e;
+  border-radius: 10px;
+  background: #392c40;
+  color: #c7aac6;
+  font-family: 'Silkscreen', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+}
+
+.status-happy {
+  background: #303d36;
+  border-color: #5b7862;
+  color: #b5d1b7;
+}
+
+.pet-message {
+  margin-top: 10px;
+  color: #f3d7ed;
+  font-family: 'Silkscreen', monospace;
+  font-size: 11px;
+  text-align: center;
+  text-shadow: 0 2px 0 #22172a;
+}
+
+/* Falling Moodlets with Pixel Icons */
+.moodlet {
+  position: absolute;
+  z-index: 15;
+  top: 6px;
+  left: 50%;
+  pointer-events: none;
+  animation: moodlet-fall 1.85s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+.moodlet span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 2px solid #d8a6cc;
+  border-radius: 10px;
+  background: rgba(48, 34, 58, 0.94);
+  color: #fff2fc;
+  font-family: 'Silkscreen', monospace;
+  font-size: 10px;
+  white-space: nowrap;
+  box-shadow: 0 4px 0 #1a1222;
+}
+
+.moodlet-feed { --fall-x: -36px; }
+.moodlet-pet { --fall-x: 24px; }
+.moodlet-water { --fall-x: -14px; }
+.moodlet-sleep { --fall-x: 18px; }
+
+@keyframes moodlet-fall {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -26px) rotate(-6deg) scale(0.85);
+  }
+  15% { opacity: 1; }
+  75% { opacity: 1; }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--fall-x, 0px)), 98px) rotate(6deg) scale(0.95);
+  }
+}
+
+/* Pet Action Buttons */
+.actions-section {
+  width: 100%;
+  max-width: 560px;
+  margin: 16px auto 0;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(30, 24, 37, 0.78);
+}
+
+.actions-section > .eyebrow {
+  margin: 0;
+  font-size: 10px;
+}
+
+.pet-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.pet-actions button {
+  min-width: 0;
+  min-height: 66px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px solid #59445e;
+  border-radius: 12px;
+  background: #302638;
+  color: #e2cae0;
+  font-family: 'Silkscreen', monospace;
+  font-size: 10px;
+  box-shadow: 0 4px 0 #191321;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.pet-actions button:hover:not(:disabled) {
+  border-color: #c58eae;
+  background: #3e3049;
+  transform: translateY(-2px);
+}
+
+.pet-actions button small {
+  color: #a995aa;
+  font-size: 9px;
+}
+
+.interaction-stars {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.locked-message {
+  margin-top: 10px;
+  color: #a995aa;
+  font-size: 12px;
+}
+
+/* Phone */
+.phone-column {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: sticky;
+  top: 18px;
+  z-index: 10;
+}
+
+.phone-shell {
+  position: relative;
+  width: 242px;
+  height: 510px;
+  min-height: 510px;
+  max-width: 100%;
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid #6e5573;
+  border-radius: 26px;
+  background: #17131d;
+  box-shadow: 0 7px 0 #0e0b13, 0 18px 42px rgba(0, 0, 0, 0.38);
+}
+
+.phone-camera {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 5;
+  width: 48px;
+  height: 5px;
+  border-radius: 4px;
+  background: #100e15;
+  transform: translateX(-50%);
+}
+
+.phone-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+  border-radius: 19px;
+  background: linear-gradient(160deg, #2c2332, #211b29);
+  overflow: hidden;
+  text-align: left;
+}
+
+.phone-chat-view {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 11px 22px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-20px);
+  transition: transform 0.3s ease, opacity 0.25s ease, visibility 0.3s;
+}
+
+.phone-chat-view.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.phone-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 2px 10px;
+  border-bottom: 2px solid #49394e;
+  color: #eee0ec;
+}
+
+.phone-person-info {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 6px;
+}
+
+.phone-person-info strong {
+  font-family: 'Silkscreen', monospace;
+  font-size: 10px;
+}
+
+.phone-online {
+  width: 7px;
+  height: 7px;
+  background: #9bb99e;
+  display: inline-block;
+}
+
+.phone-person-info small {
+  grid-column: 1 / -1;
+  color: #9e8aa1;
+  font-size: 9px;
+}
+
+.phone-clear-button {
+  margin-left: auto;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #cda9c5;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.phone-clear-button:hover:not(:disabled) {
+  background: #49364b;
+  color: #fff0fa;
+}
+
+.phone-date {
+  flex-shrink: 0;
+  margin: 7px 0 5px;
+  color: #8e7b92;
+  font-family: 'Silkscreen', monospace;
+  font-size: 7px;
+  text-align: center;
+}
+
+.messages-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 4px 2px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #66506a transparent;
+}
+
+.empty-messages {
+  margin: auto;
+  color: #938197;
+  font-size: 10px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.message-item {
+  max-width: 88%;
+  padding: 7px 9px;
+  border: 2px solid #514052;
+  border-radius: 10px;
+  color: #e8d9e7;
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.my-message {
+  align-self: flex-end;
+  border-color: #845c7d;
+  background: #493448;
+}
+
+.their-message {
+  align-self: flex-start;
+  background: #302838;
+}
+
+.sticker-message-item {
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #39293f;
+  border-color: #9a6c91;
+}
+
+.message-sticker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: sticker-pop 0.3s ease-out;
+}
+
+.message-form {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.message-form input {
+  min-width: 0;
+  flex: 1;
+  padding: 8px;
+  border: 2px solid #514052;
+  border-radius: 10px;
+  outline: none;
+  background: #1d1824;
+  color: #eee0ec;
+  font-size: 10px;
+}
+
+.message-form input:focus {
+  border-color: #c58eae;
+}
+
+.message-form button {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #966b8c;
+  border-radius: 10px;
+  background: #68465f;
+  color: #fff0fa;
+}
+
+.phone-divider {
+  flex-shrink: 0;
+  height: 2px;
+  margin: 8px 0 6px;
+  background: #49394e;
+}
+
+.phone-reaction-label {
+  flex-shrink: 0;
+  margin: 0;
+  color: #a88ca8;
+  font-family: 'Silkscreen', monospace;
+  font-size: 7px;
+  text-align: center;
+}
+
+.reaction-grid {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.reaction-button {
+  min-height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid #4c3a52;
+  border-radius: 9px;
+  background: #2b2133;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.reaction-button:hover:not(:disabled) {
+  background: #3d2e47;
+  border-color: #c58eae;
+  transform: translateY(-2px);
+}
+
+.phone-sticker {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  margin: 6px auto 0;
+  animation: sticker-pop 0.35s ease-out;
+}
+
+.phone-sticker span {
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 4px 8px;
+  border: 2px solid #f4d9ed;
+  border-radius: 11px;
+  background: #493448;
+  box-shadow: 0 3px 0 #241926;
+}
+
+@keyframes sticker-pop {
+  from { opacity: 0; transform: scale(0.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.reaction-hint {
+  flex-shrink: 0;
+  margin: 4px 0 0;
+  color: #8e7b92;
+  font-size: 9px;
+  text-align: center;
+}
+
+/* Phone Home Screen & Apps */
+.phone-home-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 58px 14px 36px;
+  background: linear-gradient(145deg, #302333, #493448 52%, #76536f);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(20px);
+  transition: transform 0.3s ease, opacity 0.25s ease, visibility 0.3s;
+}
+
+.phone-home-screen.is-active {
+  z-index: 4;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.phone-home-clock {
+  color: #fff8ff;
+  font-family: 'Silkscreen', monospace;
+  font-size: 32px;
+  text-shadow: 0 3px 0 #281b2e;
+}
+
+.phone-home-date {
+  margin-top: 6px;
+  color: rgba(255, 248, 255, 0.85);
+  font-size: 10px;
+}
+
+.phone-app-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px 12px;
+  width: 100%;
+  margin-top: 34px;
+}
+
+.phone-app-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+}
+
+.phone-app-glyph {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid rgba(244, 217, 237, 0.55);
+  border-radius: 12px;
+  background: rgba(45, 33, 54, 0.82);
+  box-shadow: 0 4px 0 #1b1322;
+}
+
+.phone-app-name {
+  color: #fff8ff;
+  font-family: 'Silkscreen', monospace;
+  font-size: 10px;
+  text-shadow: 0 2px 0 #231729;
+}
+
+.phone-minesweeper-view,
+.phone-cloud-runner-view,
+.phone-minesweeper-view.is-active,
+.phone-cloud-runner-view.is-active,
+.phone-cloud-runner-view {
+  background: linear-gradient(145deg, #302638, #251f30);
+}
+
+.phone-black-orbit-view .black-orbit::-webkit-scrollbar {
+  display: none;
+}
+
+.phone-home-indicator {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  z-index: 6;
+  width: 68px;
+  height: 5px;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.82);
+  transform: translateX(-50%);
+}
+
+/* Invite Panel */
+.invite-panel {
+  width: 100%;
+  max-width: 420px;
+  margin: 24px auto 0;
+  padding: 20px;
+  text-align: center;
+}
+
+.invite-panel > p:not(.eyebrow) {
+  color: #ad9caf;
+  font-size: 13px;
+}
+
+.invite-code {
+  margin: 14px 0 0;
+  padding: 12px;
+  border: 2px dashed #76536f;
+  border-radius: 12px;
+  background: #211b29;
+  color: #e0bfd8;
+  font-family: 'Silkscreen', monospace;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+
+/* Custom Pixel Cursor */
+html body,
+html body *,
+html body *::before,
+html body *::after {
+  cursor: none !important;
+}
+
+html body input,
+html body textarea,
+html body [contenteditable="true"] {
+  cursor: text !important;
+}
+
+.animated-star-pointer {
+  position: fixed;
+  z-index: 2147483647;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  user-select: none;
+  color: #f3d8ec;
+  font-family: 'Silkscreen', monospace;
+  font-size: 22px;
+  line-height: 1;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(1);
+  filter: drop-shadow(0 0 6px rgba(238, 224, 236, 0.7));
+  transition: opacity 100ms ease;
+}
+
+.animated-star-pointer.is-visible {
+  opacity: 1;
+}
+
+.animated-star-pointer.is-pressed {
+  animation: orbitCursorClick 420ms steps(4, end);
+}
+
+@keyframes orbitCursorClick {
+  0% { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+  40% { transform: translate(-50%, -50%) rotate(25deg) scale(0.6); }
+  75% { transform: translate(-50%, -50%) rotate(-12deg) scale(1.25); }
+  100% { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  .pet-tools-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .phone-column {
+    position: static;
+  }
+}
+
+@media (max-width: 560px) {
+  .app {
+    padding: 0 13px 35px;
+  }
+
+  .pet-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ===== FIXES: OJACK SCROLL, CLOCK+STARS SEAMLESS, BIG CLOUDY, NO REACTION TEXT, CENTERED SIGN OUT ===== */
+
+/* 1. Sign out СЃС‚СЂРѕРіРѕ РїРѕ С†РµРЅС‚СЂСѓ С€Р°РїРєРё */
+.topbar {
+  position: relative !important;
+}
+
+.topbar .language-toggle {
+  margin-left: auto !important;
+  margin-right: 0 !important;
+  z-index: 2;
+}
+
+.topbar .signout-button {
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  margin: 0 !important;
+  z-index: 3;
+}
+
+.topbar .signout-button:hover {
+  transform: translate(-50%, calc(-50% - 2px)) !important;
+}
+
+/* 2. Р‘СѓРґРёР»СЊРЅРёРє Рё StarPopping РІРїР»РѕС‚РЅСѓСЋ Р±РµР· Р·Р°Р·РѕСЂР° (РЅРёР· Р±СѓРґРёР»СЊРЅРёРєР° РєР°СЃР°РµС‚СЃСЏ РІРµСЂС…Р° StarPopping) */
+.left-tools-column {
+  gap: 0 !important;
+}
+
+.left-tools-column > .clock-panel {
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+  border-bottom-width: 1px !important;
+}
+
+.left-tools-column > .star-panel {
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+  border-top-width: 1px !important;
+}
+
+/* 3. Р•С‰С‘ Р±РѕР»РµРµ РєСЂСѓРїРЅРѕРµ РїРёРєСЃРµР»СЊРЅРѕРµ РѕР±Р»Р°С‡РєРѕ Cloudy */
+.pet-container {
+  min-height: 235px !important;
+  margin: 18px 0 6px !important;
+}
+
+.cloudy-sprite-svg {
+  width: clamp(225px, 24vw, 305px) !important;
+  height: auto !important;
+}
+
+/* 4. РЈР±РёСЂР°РµРј С‚РµРєСЃС‚РѕРІС‹Рµ СЂРµР°РєС†РёРё Cloudy РїРѕРґ СЃС‚Р°С‚СѓСЃРѕРј */
+.pet-message {
+  display: none !important;
+}
+
+/* 5. Р’РѕР·РІСЂР°С‰Р°РµРј СЂР°Р±РѕС‡РёР№ СЃРєСЂРѕР»Р» РІ OJack (BlackOrbit) */
+@media (max-width: 640px) {
+  .topbar .signout-button {
+    position: static !important;
+    transform: none !important;
+  }
+
+  .topbar .signout-button:hover {
+    transform: translateY(-2px) !important;
+  }
+}
+
+/* ===== LEFT COLUMN CENTERED & HIDE OJACK SCROLLBAR ===== */
+
+/* Р’С‹СЂР°РІРЅРёРІР°РµРј СЃРІСЏР·РєСѓ Р±СѓРґРёР»СЊРЅРёРєР° Рё StarPopping С‡С‘С‚РєРѕ РїРѕСЃСЂРµРґРёРЅРµ СЃР»РµРІР° */
+@media (min-width: 961px) {
+  .pet-tools-layout {
+    align-items: center !important;
+  }
+
+  .left-tools-column {
+    align-self: center !important;
+    justify-content: center !important;
+    margin: auto 0 !important;
+  }
+}
+
+/* РЎРєСЂС‹РІР°РµРј С‚РѕР»СЊРєРѕ РїРѕР»РѕСЃСѓ РїСЂРѕРєСЂСѓС‚РєРё OJack */
+.phone-black-orbit-view::-webkit-scrollbar,
+.phone-black-orbit-view > *::-webkit-scrollbar,
+.phone-black-orbit-view .black-orbit::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* ===== LIFT CLOUDY & ACTIONS, TRANSPARENT CLOUDY ROOM, NICE OJACK BACKDROP ===== */
+
+/* 1. Р‘РѕР»РµРµ РїСЂРѕР·СЂР°С‡РЅС‹Р№ С„РѕРЅ Сѓ РєРѕРјРЅР°С‚С‹ Cloudy (РїСЂРѕСЃРІРµС‡РёРІР°СЋС‚ Р·РІС‘Р·РґС‹ Рё СЃРѕР·РІРµР·РґРёСЏ) */
+.pet-room,
+.lonely-room {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(197, 142, 174, 0.12), rgba(118, 83, 111, 0.05) 52%, transparent 76%),
+    linear-gradient(155deg, rgba(48, 38, 56, 0.26), rgba(29, 23, 39, 0.20)) !important;
+  backdrop-filter: blur(7px) saturate(120%) !important;
+  -webkit-backdrop-filter: blur(7px) saturate(120%) !important;
+  border-color: rgba(213, 166, 200, 0.24) !important;
+}
+
+/* 2. РџРѕРґРЅРёРјР°РµРј РѕР±Р»Р°С‡РєРѕ, РїРѕРґРїРёСЃСЊ, СЃС‚Р°С‚СѓСЃ Рё Р±Р»РѕРє РґРµР№СЃС‚РІРёР№ РїРѕРІС‹С€Рµ */
+.pet-room {
+  padding-top: 16px !important;
+  padding-bottom: 14px !important;
+}
+
+.room-stars {
+  top: 12px !important;
+}
+
+.pet-container {
+  margin: 6px 0 0 !important;
+  min-height: 175px !important;
+  transform: translateY(-10px);
+}
+
+.pet-room h2 {
+  margin-top: -6px !important;
+  transform: translateY(-12px);
+}
+
+.pet-subtitle {
+  margin: 0 0 6px !important;
+  transform: translateY(-12px);
+}
+
+.pet-status {
+  margin-top: 2px !important;
+  transform: translateY(-12px);
+}
+
+.actions-section {
+  margin-top: 4px !important;
+  transform: translateY(-12px);
+  background: rgba(30, 24, 37, 0.48) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* ===== RESTORE CLOUDY ROOM SIZE & COMPACT SPACING BELOW CLOUDY ===== */
+.pet-room,
+.lonely-room {
+  min-height: 495px !important;
+  padding: 28px 22px 22px !important;
+  justify-content: flex-start !important;
+}
+
+.room-stars {
+  top: 20px !important;
+}
+
+.pet-container {
+  min-height: 195px !important;
+  margin: 18px 0 6px !important;
+  transform: none !important;
+}
+
+.pet-room h2 {
+  margin: 4px 0 3px !important;
+  transform: none !important;
+  translate: 0 0 !important;
+}
+
+.pet-subtitle {
+  margin: 2px 0 6px !important;
+  line-height: 1.45 !important;
+  transform: none !important;
+  translate: 0 0 !important;
+}
+
+.pet-status {
+  margin-top: 2px !important;
+  padding: 6px 12px !important;
+  transform: none !important;
+  translate: 0 0 !important;
+}
+
+.actions-section {
+  margin-top: 10px !important;
+  padding: 12px 14px !important;
+  transform: none !important;
+  translate: 0 0 !important;
+}
+
+.actions-section > .eyebrow {
+  top: 0 !important;
+  margin-bottom: 6px !important;
+}
+
+.pet-actions {
+  top: 0 !important;
+  margin-top: 6px !important;
+}
+
+.interaction-stars {
+  position: static !important;
+  margin-top: 8px !important;
+}
+
+/* ===== NUDGE CLOUDY DOWN & INCREASE SPACING + FONT BELOW CLOUDY ===== */
+.pet-container {
+  margin-top: 22px !important;
+  margin-bottom: 10px !important;
+}
+
+.pet-room h2 {
+  margin: 6px 0 6px !important;
+  font-size: 28px !important;
+  line-height: 1.25 !important;
+}
+
+.pet-subtitle {
+  margin: 4px 0 12px !important;
+  font-size: 14.5px !important;
+  line-height: 1.65 !important;
+}
+
+.pet-status {
+  margin-top: 6px !important;
+  margin-bottom: 14px !important;
+  padding: 8px 15px !important;
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+}
+
+.actions-section {
+  margin-top: 14px !important;
+}
+
+.actions-section > .eyebrow {
+  margin-bottom: 10px !important;
+  font-size: 11px !important;
+  line-height: 1.45 !important;
+}
+
+/* ===== WORKING CLOUDY ANIMATIONS (BREATHE, TWITCH & REACTIONS) ===== */
+.pet-container,
+.cloudy-sprite,
+.cloudy-sprite-svg {
+  overflow: visible !important;
+}
+
+.cloudy-sprite {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transform-origin: 50% 60% !important;
+  will-change: transform;
+  animation: cloudyBreatheTwitch 3.2s ease-in-out infinite !important;
+}
+
+.pet.sad-pet .cloudy-sprite,
+.cloudy-sprite.mood-lonely {
+  animation: cloudyLonelySigh 3.8s ease-in-out infinite !important;
+}
+
+.pet.sleeping .cloudy-sprite,
+.cloudy-sprite.mood-sleeping {
+  animation: cloudySleepBreathe 4s ease-in-out infinite !important;
+}
+
+.pet.alarmed-pet .cloudy-sprite,
+.cloudy-sprite.mood-alarm {
+  animation: cloudyAlarmShake 0.18s ease-in-out infinite alternate !important;
+}
+
+.cloudy-sprite.mood-lost {
+  animation: cloudyLostTwitch 0.28s ease-in-out infinite alternate !important;
+}
+
+.cloudy-sprite.mood-won {
+  animation: cloudyWonCheer 0.55s ease-in-out infinite !important;
+}
+
+.cloudy-sprite.action-pet,
+.pet-container.action-pet .cloudy-sprite {
+  animation: cloudyReactPet 0.22s ease-in-out 5 !important;
+}
+
+.cloudy-sprite.action-feed,
+.pet-container.action-feed .cloudy-sprite {
+  animation: cloudyReactFeed 0.42s ease-in-out 2 !important;
+}
+
+.cloudy-sprite.action-water,
+.pet-container.action-water .cloudy-sprite {
+  animation: cloudyReactWater 0.4s ease-in-out 2 !important;
+}
+
+.cloudy-sprite.action-sleep,
+.pet-container.action-sleep .cloudy-sprite {
+  animation: cloudyReactSleep 0.85s ease-in-out 1 !important;
+}
+
+@keyframes cloudyBreatheTwitch {
+  0% {
+    transform: translateY(6px) scale(1, 1) rotate(0deg);
+  }
+  18% {
+    transform: translateY(3px) scale(1.03, 0.97) rotate(0deg);
+  }
+  21% {
+    transform: translateY(3px) scale(1.035, 0.965) rotate(-2.5deg);
+  }
+  24% {
+    transform: translateY(3px) scale(1.03, 0.97) rotate(2deg);
+  }
+  27% {
+    transform: translateY(3px) scale(1.03, 0.97) rotate(0deg);
+  }
+  55% {
+    transform: translateY(-2px) scale(0.985, 1.025) rotate(0deg);
+  }
+  78% {
+    transform: translateY(4px) scale(1.02, 0.98) rotate(1.5deg);
+  }
+  81% {
+    transform: translateY(4px) scale(1.02, 0.98) rotate(-1.5deg);
+  }
+  100% {
+    transform: translateY(6px) scale(1, 1) rotate(0deg);
+  }
+}
+
+@keyframes cloudyLonelySigh {
+  0%, 100% {
+    transform: translateY(8px) scale(0.98, 0.99);
+  }
+  50% {
+    transform: translateY(12px) scale(1.01, 0.96);
+  }
+}
+
+@keyframes cloudySleepBreathe {
+  0%, 100% {
+    transform: translateY(8px) scale(1, 0.97);
+  }
+  50% {
+    transform: translateY(5px) scale(1.035, 1.01);
+  }
+}
+
+@keyframes cloudyAlarmShake {
+  from {
+    transform: translateY(6px) translateX(-3px) rotate(-4deg) scale(1.03, 0.97);
+  }
+  to {
+    transform: translateY(6px) translateX(3px) rotate(4deg) scale(0.97, 1.03);
+  }
+}
+
+@keyframes cloudyLostTwitch {
+  from {
+    transform: translateY(6px) translateX(-2px) rotate(-2.5deg);
+  }
+  to {
+    transform: translateY(6px) translateX(2px) rotate(2.5deg);
+  }
+}
+
+@keyframes cloudyWonCheer {
+  0%, 100% {
+    transform: translateY(6px) scale(1, 1);
+  }
+  50% {
+    transform: translateY(-9px) scale(1.06, 0.96);
+  }
+}
+
+@keyframes cloudyReactPet {
+  0%, 100% {
+    transform: translateY(6px) scale(1.04, 0.95) rotate(0deg);
+  }
+  30% {
+    transform: translateY(2px) scale(1.08, 0.92) rotate(-8deg);
+  }
+  70% {
+    transform: translateY(2px) scale(1.08, 0.92) rotate(8deg);
+  }
+}
+
+@keyframes cloudyReactFeed {
+  0%, 100% {
+    transform: translateY(6px) scale(1, 1);
+  }
+  45% {
+    transform: translateY(-15px) scale(1.09, 0.93);
+  }
+  75% {
+    transform: translateY(10px) scale(0.96, 1.05);
+  }
+}
+
+@keyframes cloudyReactWater {
+  0%, 100% {
+    transform: translateY(6px) scale(1, 1) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-12px) scale(1.05, 0.97) rotate(-4deg);
+  }
+}
+
+@keyframes cloudyReactSleep {
+  0% {
+    transform: translateY(6px) scale(1, 1);
+  }
+  45% {
+    transform: translateY(15px) scale(1.04, 0.92);
+  }
+  100% {
+    transform: translateY(6px) scale(1, 0.97);
+  }
+}
+
+/* ===== WORKING OJACK MODAL & SCROLL ===== */
+.phone-black-orbit-view {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(18px);
+  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.phone-black-orbit-view::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.phone-black-orbit-view.is-active {
+  z-index: 6;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.phone-black-orbit-view.is-active > *,
+.phone-black-orbit-view.is-active .black-orbit {
+  width: 100%;
+  min-height: 100%;
+  height: auto;
+  overflow: visible;
+  pointer-events: auto;
+}
+
+/* ===== PHONE FIX: HIDE INACTIVE APPS ===== */
+
+.phone-minesweeper-view,
+.phone-cloud-runner-view {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 5;
+  display: block !important;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(18px);
+
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease,
+    visibility 0.25s;
+}
+
+.phone-minesweeper-view.is-active,
+.phone-cloud-runner-view.is-active {
+  z-index: 6;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.phone-minesweeper-view.is-active > *,
+.phone-cloud-runner-view.is-active > * {
+  width: 100%;
+  min-height: 100%;
+  pointer-events: auto;
+}
+
+

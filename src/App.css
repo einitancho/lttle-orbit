@@ -2060,6 +2060,6 @@ html body [contenteditable="true"] {
 }
 
 .cloudy-sprite-svg {
-  width: clamp(240px, 28vw, 340px) !important;
+  width: clamp(225px, 24vw, 305px) !important;
   height: auto !important;
 }

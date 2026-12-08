@@ -1,4 +1,4 @@
-﻿.obom-game {
+.obom-game {
   --obom-bg: #11121b;
   --obom-panel: #1a1c29;
   --obom-line: rgba(210, 204, 255, .12);
@@ -1652,4 +1652,320 @@
   .obom-game .obom-board-turn-row .obom-board-turn {
     transform: translateY(20px) !important;
   }
+}
+
+/* MINESWEEPER: centered fullscreen placeholder */
+.obom-game:not(.is-expanded) .obom-board-scroll {
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.obom-game:not(.is-expanded) .obom-open-fullscreen {
+  display: flex !important;
+  flex: 1 1 auto;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 13px;
+  width: min(100%, 320px);
+  min-height: 170px;
+  margin: auto;
+  padding: 22px 18px;
+  border: 1px solid rgba(201, 164, 221, .22);
+  border-radius: 20px;
+  color: #c9b2cb;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(166, 112, 158, .13), transparent 68%),
+    linear-gradient(145deg, rgba(54, 39, 62, .72), rgba(36, 27, 44, .82));
+  box-shadow: inset 0 1px 0 rgba(255, 235, 250, .035), 0 10px 28px rgba(0, 0, 0, .12);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .5px;
+  box-sizing: border-box;
+}
+
+.obom-game:not(.is-expanded) .obom-open-fullscreen::before {
+  content: '⤢';
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgba(201, 164, 221, .22);
+  border-radius: 16px;
+  color: #d7b8d2;
+  background: rgba(130, 87, 126, .18);
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+  .obom-game.is-expert:not(.is-expanded) .obom-board-scroll {
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
+  .obom-game.is-expert:not(.is-expanded) .obom-board-scroll > .obom-open-fullscreen {
+    display: flex !important;
+    min-height: 170px !important;
+  }
+
+  .obom-game.is-expert:not(.is-expanded) .obom-board-scroll::before {
+    display: none !important;
+    content: none !important;
+  }
+}
+
+/* INTERMEDIATE + EXPERT: centered mines counter only */
+.obom-game:not(.is-expanded):not(.is-expert) .obom-stats {
+  /* beginner remains unchanged */
+}
+
+.obom-game:not(.is-expanded).is-expert .obom-stats,
+.obom-game:not(.is-expanded):has(.obom-level-row select option:checked[value="intermediate"]) .obom-stats {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: relative !important;
+}
+
+.obom-game:not(.is-expanded).is-expert .obom-stats .obom-status,
+.obom-game:not(.is-expanded).is-expert .obom-stats .obom-stat:last-child,
+.obom-game:not(.is-expanded):has(.obom-level-row select option:checked[value="intermediate"]) .obom-stats .obom-status,
+.obom-game:not(.is-expanded):has(.obom-level-row select option:checked[value="intermediate"]) .obom-stats .obom-stat:last-child {
+  display: none !important;
+}
+
+.obom-game:not(.is-expanded).is-expert .obom-stats .obom-stat:first-child,
+.obom-game:not(.is-expanded):has(.obom-level-row select option:checked[value="intermediate"]) .obom-stats .obom-stat:first-child {
+  align-items: center !important;
+  text-align: center !important;
+  margin: 0 auto !important;
+}
+
+
+/* PIXEL CHIBI — normal intermediate/expert placeholder only */
+.obom-game:not(.is-expanded) .obom-open-fullscreen {
+  display: flex !important;
+  flex: 1 1 auto;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-height: 220px;
+  margin: auto;
+  padding: 18px 12px;
+  border: 1px solid rgba(201, 164, 221, .18);
+  border-radius: 22px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(181, 126, 171, .16), transparent 58%),
+    linear-gradient(145deg, rgba(54, 39, 62, .48), rgba(36, 27, 44, .36));
+  box-shadow: inset 0 1px 0 rgba(255, 235, 250, .04);
+}
+
+.obom-game:not(.is-expanded) .obom-chibi-scene {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.obom-game:not(.is-expanded) .obom-pixel-chibi {
+  width: 112px;
+  height: 112px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 8px 0 rgba(15, 10, 22, .18));
+  animation: obom-chibi-float 2.8s ease-in-out infinite;
+}
+
+.obom-game:not(.is-expanded) .obom-chibi-star {
+  position: absolute;
+  color: #e8c3df;
+  font-size: 17px;
+  text-shadow: 0 0 10px rgba(232, 195, 223, .35);
+}
+
+.obom-game:not(.is-expanded) .obom-chibi-star.star-one {
+  top: 13px;
+  left: -23px;
+}
+
+.obom-game:not(.is-expanded) .obom-chibi-star.star-two {
+  top: 38px;
+  right: -24px;
+  font-size: 21px;
+}
+
+.obom-game:not(.is-expanded) .obom-chibi-star.star-three {
+  top: 0;
+  right: -7px;
+  font-size: 24px;
+}
+
+.obom-game:not(.is-expanded) .obom-chibi-caption {
+  color: #e5c9df;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .35px;
+}
+
+.obom-game:not(.is-expanded) .obom-open-hint {
+  color: #a995aa;
+  font-size: 10px;
+  letter-spacing: .5px;
+  text-transform: lowercase;
+}
+
+@keyframes obom-chibi-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+
+/* Clickable puppy / kitten fullscreen card */
+.obom-game:not(.is-expanded) .obom-open-fullscreen {
+  cursor: pointer;
+  transition: filter .2s ease, transform .2s ease;
+}
+
+.obom-game:not(.is-expanded) .obom-open-fullscreen:hover {
+  filter: brightness(1.12);
+}
+
+.obom-game:not(.is-expanded) .obom-open-fullscreen:active {
+  transform: scale(.985);
+}
+/* PET CARD — mines counter and full phone area */
+.obom-game:not(.is-expanded).is-expert .obom-stats,
+.obom-game:not(.is-expanded):has(.obom-level-row select option:checked[value="intermediate"]) .obom-stats {
+  display: none !important;
+}
+
+.obom-game:not(.is-expanded) .obom-open-fullscreen {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-height: clamp(300px, 46vh, 520px) !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
+  padding: 22px 16px !important;
+  box-sizing: border-box !important;
+}
+
+.obom-game:not(.is-expanded) .obom-open-fullscreen::before {
+  content: none !important;
+  display: none !important;
+}
+
+.obom-game:not(.is-expanded) .obom-pet-mines {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  color: #e5c4dc;
+  text-align: center;
+}
+
+.obom-game:not(.is-expanded) .obom-pet-mines .obom-stat-icon {
+  font-size: 19px !important;
+}
+
+.obom-game:not(.is-expanded) .obom-pet-mines strong {
+  font-size: 25px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.obom-game:not(.is-expanded) .obom-pet-mines small {
+  color: #bda5bd;
+  font-size: 9px;
+  letter-spacing: .16em;
+}
+
+.obom-game:not(.is-expanded) .obom-chibi-scene {
+  flex: 1 1 auto;
+  justify-content: center;
+  width: 100%;
+  gap: 14px;
+}
+
+.obom-game:not(.is-expanded) .obom-pixel-chibi {
+  width: clamp(140px, 43vw, 220px) !important;
+  height: auto !important;
+  max-height: 220px;
+}
+
+.obom-game:not(.is-expanded) .obom-chibi-caption {
+  font-size: 14px;
+}
+
+.obom-game:not(.is-expanded) .obom-open-hint {
+  flex: 0 0 auto;
+  margin-top: auto;
+  padding-bottom: 5px;
+}
+
+@media (max-height: 650px) {
+  .obom-game:not(.is-expanded) .obom-open-fullscreen {
+    min-height: 250px !important;
+    padding: 12px !important;
+  }
+
+  .obom-game:not(.is-expanded) .obom-pixel-chibi {
+    width: 125px !important;
+    max-height: 150px;
+  }
+}
+/* PET CARD — compact spacing and smaller pixel pet */
+.obom-game:not(.is-expanded) .obom-open-fullscreen {
+  min-height: 0 !important;
+  padding: 10px 14px !important;
+  gap: 7px !important;
+}
+
+.obom-game:not(.is-expanded) .obom-pet-mines {
+  gap: 1px;
+}
+
+.obom-game:not(.is-expanded) .obom-chibi-scene {
+  gap: 8px !important;
+}
+
+.obom-game:not(.is-expanded) .obom-pixel-chibi {
+  width: clamp(95px, 29vw, 150px) !important;
+  max-height: 150px !important;
+}
+
+.obom-game:not(.is-expanded) .obom-chibi-scene::before {
+  content: '⤢';
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 2px;
+  border: 1px solid rgba(201, 164, 221, .24);
+  border-radius: 10px;
+  color: #d7b8d2;
+  background: rgba(130, 87, 126, .18);
+  font-size: 19px;
+  line-height: 1;
+}
+
+.obom-game:not(.is-expanded) .obom-open-hint {
+  padding-bottom: 10px !important;
+  margin-top: 4px !important;
+}
+.obom-game:not(.is-expanded) .obom-open-fullscreen {
+  padding-top: 20px !important;
+}
+.obom-game:not(.is-expanded) .obom-open-fullscreen {
+  transform: translateY(10px) !important;
 }
