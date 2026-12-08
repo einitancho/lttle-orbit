@@ -1716,3 +1716,5 @@
   margin-top: 18px;
 }
 
+
+.black-orbit .bo-table{display:flex!important;flex-direction:column!important;gap:14px!important;min-height:310px!important;padding:12px!important}.black-orbit .bo-dealer-area,.black-orbit .bo-you-area,.black-orbit .bo-player-area{display:flex!important;flex-direction:column!important;gap:8px!important;min-height:116px!important;position:relative!important}.black-orbit .bo-cards{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-height:84px!important;height:auto!important;position:relative!important}.black-orbit .bo-cards>*{flex:0 0 auto!important;min-width:54px!important;min-height:78px!important}.black-orbit .bo-actions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px!important;margin-top:12px!important;position:relative!important;z-index:2!important}

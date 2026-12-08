@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import StarPopping from './StarPopping';
+import { CosmicPixelBackground, CloudyPixelCharacter, PixelIcon } from './PixelArt';
 import Minesweeper from './Minesweeper';
 import DinoRunner from './DinoRunner';
 import BlackOrbit from './BlackOrbit';
@@ -20,10 +21,10 @@ const phrases = {
 };
 
 const reactions = [
-  { emoji: '♡', sound: 'heart' },
-  { emoji: '✧', sound: 'sparkle' },
-  { emoji: '○', sound: 'circle' },
-  { emoji: '°｡', sound: 'soft' },
+  { emoji: '♡', icon: 'heart', label: 'Heart', sound: 'heart' },
+  { emoji: '✧', icon: 'sparkle', label: 'Sparkle', sound: 'sparkle' },
+  { emoji: '○', icon: 'water', label: 'Dewdrop', sound: 'circle' },
+  { emoji: '°｡', icon: 'bubbles', label: 'Bubbles', sound: 'soft' },
 ];
 
 const moodletText = {
@@ -40,7 +41,15 @@ function randomPhrase(action) {
 
 function randomMoodlet(action) {
   const options = moodletText[action] || [];
-  return options[Math.floor(Math.random() * options.length)] || '';
+  const label = options[Math.floor(Math.random() * options.length)] || '';
+  return { label };
+}
+
+function wordsOnly(text) {
+  return String(text || '')
+    .replace(/[^\p{L}\p{N}\s!?.]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function formatRemaining(milliseconds) {
@@ -95,11 +104,10 @@ function App() {
 
   const audioContext = useRef(null);
 
-  /* ANIMATED CURSOR EFFECT */
   useEffect(() => {
     const cursor = document.createElement('div');
     cursor.className = 'animated-star-pointer';
-    cursor.textContent = 'ෆ';
+    cursor.textContent = '✦';
     document.body.appendChild(cursor);
 
     let releaseTimer;
@@ -147,7 +155,6 @@ function App() {
     };
   }, []);
 
-
   useEffect(() => {
     localStorage.setItem('little-orbit-language', language);
 
@@ -163,7 +170,7 @@ function App() {
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['placeholder', 'aria-label', 'title']
+      attributeFilter: ['placeholder', 'aria-label', 'title'],
     });
 
     return () => observer.disconnect();
@@ -191,17 +198,17 @@ function App() {
       window.removeEventListener('touchstart', unlockAudio);
     };
   }, []);
+
   const lastAlarmTriggered = useRef('');
   const channelRef = useRef(null);
   const moodletTimer = useRef(null);
   const reactionTimer = useRef(null);
   const actionTimer = useRef(null);
   const userId = session?.user?.id;
-  const [messageClearVersion, setMessageClearVersion] = useState(0);
+  const [, setMessageClearVersion] = useState(0);
   const messageClearKey = userId && world?.id ? `little-orbit-cleared-${userId}-${world.id}` : null;
   const clearedAt = messageClearKey ? Number(window.localStorage.getItem(messageClearKey) || 0) : 0;
   const visibleMessages = messages.filter((message) => new Date(message.created_at).getTime() > clearedAt);
-
 
   const now = currentTime.getTime();
 
@@ -274,8 +281,12 @@ function App() {
     actionTimer.current = setTimeout(() => setActionAnimation(''), 1100);
   };
 
-  const showMoodlet = (action, text = randomMoodlet(action)) => {
-    setMoodlet({ id: `${Date.now()}-${Math.random()}`, action, text });
+  const showMoodlet = (action, moodletData = randomMoodlet(action)) => {
+    const label = typeof moodletData === 'string'
+      ? wordsOnly(moodletData)
+      : wordsOnly(moodletData?.label || '');
+
+    setMoodlet({ id: `${Date.now()}-${Math.random()}`, action, label });
     if (moodletTimer.current) clearTimeout(moodletTimer.current);
     moodletTimer.current = setTimeout(() => setMoodlet(null), 1900);
   };
@@ -309,8 +320,6 @@ function App() {
 
   useEffect(() => {
     let active = true;
-    const knownMessageIds = new Set();
-    let messagesInitialized = false;
 
     supabase.auth.getSession().then(({ data }) => {
       if (active) setSession(data.session);
@@ -419,8 +428,6 @@ function App() {
         filter: `world_id=eq.${world.id}`,
       }, (payload) => {
         if (!active) return;
-        console.log('INCOMING MESSAGE EVENT:', payload.new);
-        console.log('AUDIO STATE:', audioContext.current?.state || 'not initialized');
 
         setMessages((previous) => {
           if (previous.some((item) => item.id === payload.new.id)) return previous;
@@ -442,7 +449,7 @@ function App() {
       .on('broadcast', { event: 'pet_action' }, ({ payload }) => {
         if (!active || !payload || payload.sender_id === userId) return;
 
-        setPetMessage(payload.phrase || '');
+        setPetMessage(wordsOnly(payload.phrase || ''));
         setIsSleeping(payload.action === 'sleep');
         showActionAnimation(payload.action);
         showMoodlet(payload.action, payload.moodlet);
@@ -543,17 +550,9 @@ function App() {
     if (actionTimer.current) clearTimeout(actionTimer.current);
   }, []);
 
-  const feedRemaining = lastFedAt
-    ? Math.max(0, FEED_COOLDOWN - (now - lastFedAt))
-    : 0;
-
-  const waterRemaining = lastWateredAt
-    ? Math.max(0, WATER_COOLDOWN - (now - lastWateredAt))
-    : 0;
-
-  const sleepRemaining = lastSleptAt
-    ? Math.max(0, SLEEP_COOLDOWN - (now - lastSleptAt))
-    : 0;
+  const feedRemaining = lastFedAt ? Math.max(0, FEED_COOLDOWN - (now - lastFedAt)) : 0;
+  const waterRemaining = lastWateredAt ? Math.max(0, WATER_COOLDOWN - (now - lastWateredAt)) : 0;
+  const sleepRemaining = lastSleptAt ? Math.max(0, SLEEP_COOLDOWN - (now - lastSleptAt)) : 0;
 
   const authenticate = async (event) => {
     event.preventDefault();
@@ -643,13 +642,13 @@ function App() {
 
       if (error) throw error;
 
-      const phrase = randomPhrase(action);
-      const moodletPhrase = randomMoodlet(action);
+      const phrase = wordsOnly(randomPhrase(action));
+      const moodletData = randomMoodlet(action);
 
       setPet(data);
       setPetMessage(phrase);
       setIsSleeping(action === 'sleep');
-      showMoodlet(action, moodletPhrase);
+      showMoodlet(action, moodletData);
       showActionAnimation(action);
 
       await channelRef.current?.send({
@@ -658,7 +657,7 @@ function App() {
         payload: {
           action,
           phrase,
-          moodlet: moodletPhrase,
+          moodlet: moodletData,
           sender_id: userId,
         },
       });
@@ -678,6 +677,7 @@ function App() {
   const playSentMessageSound = () => {
     playTone(520, 0.055, 0.025);
   };
+
   const sendMessage = async (event) => {
     event.preventDefault();
 
@@ -691,11 +691,8 @@ function App() {
         p_content: content,
       });
 
-      console.log('SEND MESSAGE:', { data, error });
-
       if (error) {
         setErrorMessage(error.message);
-        console.error('SEND ERROR:', error);
         return;
       }
 
@@ -707,7 +704,6 @@ function App() {
       playSentMessageSound();
       setMessageText('');
     } catch (error) {
-      console.error('SEND EXCEPTION:', error);
       setErrorMessage(error.message || String(error));
     }
   };
@@ -759,7 +755,6 @@ function App() {
 
   const canAct = ownersCount === 2 && !alarmRinging;
 
-
   const handleGameEvent = (outcome) => {
     if (outcome === 'ready') {
       setGameOutcome('');
@@ -770,27 +765,21 @@ function App() {
 
     if (outcome === 'lost') {
       setGameOutcome('lost');
-      setPetMessage('B-B-BRR!!');
-      showMoodlet('pet', 'EEK!!');
+      setPetMessage(wordsOnly('Brr'));
+      showMoodlet('pet', { label: 'Eek' });
       playTone(260, 0.22, 0.08);
       return;
     }
 
     if (outcome === 'won') {
-      const praises = [
-        'WOOHOO!!',
-        'WHEEE!!',
-        'YIPPEE!!',
-        'WHOOP!!',
-        'YAHOO!!',
-      ];
-
+      const praises = ['Woohoo', 'Wheee', 'Yippee', 'Whoop', 'Yahoo'];
       setGameOutcome('won');
       setPetMessage(praises[Math.floor(Math.random() * praises.length)]);
-      showMoodlet('pet', 'YAAAY!!');
+      showMoodlet('pet', { label: 'Yay' });
       playHappySound();
     }
   };
+
   const handleCalmCloudy = () => {
     if (gameOutcome !== 'lost' || alarmRinging) return;
 
@@ -801,42 +790,39 @@ function App() {
 
     setGameOutcome('');
     setMoodlet(null);
-    setPetMessage('You calmed Cloudy!');
+    setPetMessage('You calmed Cloudy');
     playHappySound();
   };
-  const petFace = alarmRinging
-    ? '૮ ˶ •́ !!! •̀ ˶ ა'
-    : gameOutcome === 'lost'
-      ? '૮ ˶ •́ д •̀ ˶ ა'
-      : gameOutcome === 'won'
-        ? '૮ ˶ •́ * •̀ ˶ ა'
-        : isSleeping
-          ? '૮ ˶˘ ᵕ ˘˶ ა'
-          : ownersCount < 2
-            ? '૮ ˶ •́ - •̀ ˶ ა'
-            : '૮ ˶ •́ ᵕ •̀ ˶ ა';
-  const bubbleFace = alarmRinging
-    ? '!'
-    : isSleeping
-      ? '☾'
-      : ownersCount < 2
-        ? '·'
-        : '♡';
 
   const timeText = currentTime.toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
   });
 
+  const renderReactionIcon = (token, size = 22) => {
+    const found = reactions.find((r) => r.emoji === token);
+    if (found) {
+      return <PixelIcon name={found.icon} size={size} />;
+    }
+    return <PixelIcon name="heart" size={size} />;
+  };
+
   return (
     <div className="app">
+      <CosmicPixelBackground />
+
       <header className="topbar">
         <button className="brand" onClick={() => setPage(world ? 'pet' : 'home')}>
           little <span>orbit.</span>
         </button>
 
-        
-        <button type="button" className="language-toggle" onClick={() => setLanguage(value => value === "en" ? "ru" : "en")}>{language.toUpperCase()}</button>
+        <button
+          type="button"
+          className="language-toggle"
+          onClick={() => setLanguage((value) => (value === 'en' ? 'ru' : 'en'))}
+        >
+          {language.toUpperCase()}
+        </button>
 
         {session && (
           <button className="back-button signout-button" onClick={signOut}>
@@ -848,17 +834,26 @@ function App() {
       {!session && (
         <main className="home-page">
           <section className="welcome">
-            <div className="decorative-star">✧</div>
+            <div className="decorative-star">
+              <PixelIcon name="sparkle" size={28} />
+            </div>
             <p className="eyebrow">A LITTLE PLACE OF YOUR OWN</p>
-            <h1>Two hearts.<br /><span>One little world.</span></h1>
+            <h1>
+              Two hearts.
+              <br />
+              <span>One little world.</span>
+            </h1>
             <p className="subtitle">
-              A tiny universe you create and care for together.<br />
+              A tiny universe you create and care for together.
+              <br />
               Always a little closer, even from afar.
             </p>
           </section>
 
           <section className="entry-card">
-            <div className="card-symbol">✧</div>
+            <div className="card-symbol">
+              <PixelIcon name="sparkle" size={26} />
+            </div>
             <h2>{authMode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
             <p>Sign in or create an account to enter your little world.</p>
 
@@ -905,7 +900,9 @@ function App() {
       {session && !world && page === 'home' && (
         <main className="home-page">
           <section className="entry-card">
-            <div className="card-symbol">✧</div>
+            <div className="card-symbol">
+              <PixelIcon name="sparkle" size={26} />
+            </div>
             <h2>Begin your story</h2>
             <p>Create a shared world or join the one waiting for you.</p>
 
@@ -925,7 +922,9 @@ function App() {
       {session && !world && page === 'code' && (
         <main className="code-page">
           <section className="code-card">
-            <div className="decorative-star">✧</div>
+            <div className="decorative-star">
+              <PixelIcon name="sparkle" size={28} />
+            </div>
             <p className="eyebrow">YOUR INVITATION</p>
             <h1>Come a little closer.</h1>
             <p className="subtitle">Enter the invite code shared with you.</p>
@@ -946,7 +945,7 @@ function App() {
             {errorMessage && <p className="feedback-message error-message">{errorMessage}</p>}
 
             <button className="back-button" onClick={() => setPage('home')}>
-              ← Back
+              Back
             </button>
           </section>
         </main>
@@ -959,15 +958,21 @@ function App() {
 
           <div className="owners-panel">
             <div className={`owner ${role === 'owner1' ? 'active-owner' : ''}`}>
-              <div className="owner-icon">♡</div>
+              <div className="owner-icon">
+                <PixelIcon name="heart" size={16} />
+              </div>
               <span>OWNER ONE</span>
               <small>{ownersCount === 2 ? 'Together' : role === 'owner1' ? 'Here' : 'Waiting'}</small>
             </div>
 
-            <div className="owners-divider">✧</div>
+            <div className="owners-divider">
+              <PixelIcon name="sparkle" size={18} />
+            </div>
 
             <div className={`owner ${role === 'owner2' ? 'active-owner' : ''}`}>
-              <div className="owner-icon">♡</div>
+              <div className="owner-icon">
+                <PixelIcon name="heart" size={16} />
+              </div>
               <span>OWNER TWO</span>
               <small>{ownersCount === 2 ? 'Together' : role === 'owner2' ? 'Here' : 'Waiting'}</small>
             </div>
@@ -1017,10 +1022,13 @@ function App() {
             </div>
 
             <section className={`pet-room ${ownersCount < 2 ? 'lonely-room' : ''}`}>
-              <div className="room-stars">✦　·　✧　·　✦</div>
+              <div className="room-stars" aria-hidden="true">
+                <PixelIcon name="sparkle" size={14} />
+                <PixelIcon name="heart" size={14} />
+                <PixelIcon name="sparkle" size={14} />
+              </div>
 
               <div className={`pet-container ${actionAnimation ? `action-${actionAnimation}` : ''}`}>
-
                 <div
                   className={`pet ${isSleeping ? 'sleeping' : ownersCount < 2 ? 'sad-pet' : ''} ${alarmRinging ? 'alarmed-pet' : ''}`}
                   onClick={handleCalmCloudy}
@@ -1035,12 +1043,30 @@ function App() {
                   aria-label={gameOutcome === 'lost' ? 'Calm Cloudy' : undefined}
                   style={{ cursor: gameOutcome === 'lost' ? 'pointer' : 'default' }}
                 >
-                  {petFace}
+                  <CloudyPixelCharacter
+                    mood={
+                      alarmRinging
+                        ? 'alarm'
+                        : gameOutcome === 'lost'
+                          ? 'lost'
+                          : gameOutcome === 'won'
+                            ? 'won'
+                            : isSleeping
+                              ? 'sleeping'
+                              : ownersCount < 2
+                                ? 'lonely'
+                                : 'happy'
+                    }
+                    action={actionAnimation}
+                  />
                 </div>
 
                 {moodlet && (
                   <div key={moodlet.id} className={`moodlet moodlet-${moodlet.action}`}>
-                    <span>{moodlet.text}</span>
+                    <span>
+                      <PixelIcon name={moodlet.action} size={18} />
+                      <span>{moodlet.label}</span>
+                    </span>
                   </div>
                 )}
               </div>
@@ -1067,7 +1093,9 @@ function App() {
                       : 'TOGETHER'}
               </div>
 
-              {petMessage && !alarmRinging && <p className="pet-message">{petMessage}</p>}
+              {petMessage && !alarmRinging && (
+                <p className="pet-message">{wordsOnly(petMessage)}</p>
+              )}
 
               <section className="actions-section">
                 <p className="eyebrow">TAKE CARE OF YOUR LITTLE FRIEND</p>
@@ -1077,7 +1105,8 @@ function App() {
                     disabled={!canAct || role !== 'owner1' || feedRemaining > 0}
                     onClick={() => performAction('feed')}
                   >
-                    <span>♡</span> feed
+                    <PixelIcon name="feed" size={20} />
+                    <span>feed</span>
                     {feedRemaining > 0 && <small>{formatRemaining(feedRemaining)}</small>}
                   </button>
 
@@ -1085,14 +1114,16 @@ function App() {
                     disabled={!canAct || !['owner1', 'owner2'].includes(role)}
                     onClick={() => performAction('pet')}
                   >
-                    <span>✧</span> pet
+                    <PixelIcon name="pet" size={20} />
+                    <span>pet</span>
                   </button>
 
                   <button
                     disabled={!canAct || role !== 'owner2' || waterRemaining > 0}
                     onClick={() => performAction('water')}
                   >
-                    <span>○</span> give water
+                    <PixelIcon name="water" size={20} />
+                    <span>give water</span>
                     {waterRemaining > 0 && <small>{formatRemaining(waterRemaining)}</small>}
                   </button>
 
@@ -1100,11 +1131,17 @@ function App() {
                     disabled={!canAct || role !== 'owner2' || sleepRemaining > 0}
                     onClick={() => performAction('sleep')}
                   >
-                    <span>☾</span> put to sleep
+                    <PixelIcon name="sleep" size={20} />
+                    <span>put to sleep</span>
                     {sleepRemaining > 0 && <small>{formatRemaining(sleepRemaining)}</small>}
                   </button>
                 </div>
-<div className="interaction-stars">✦　·　✧　·　✦</div>
+
+                <div className="interaction-stars" aria-hidden="true">
+                  <PixelIcon name="sparkle" size={13} />
+                  <PixelIcon name="heart" size={13} />
+                  <PixelIcon name="sparkle" size={13} />
+                </div>
 
                 {!canAct && <p className="locked-message">Waiting for the other owner to join.</p>}
                 {errorMessage && <p className="feedback-message error-message">{errorMessage}</p>}
@@ -1118,147 +1155,161 @@ function App() {
                 <div className="phone-screen">
                   <div className={`phone-chat-view ${phoneView === 'chat' ? 'is-active' : ''}`}>
                     <>
-                  <header className="phone-header">
-                    <span className="phone-header-symbol">♡</span>
-                    <div className="phone-person-info">
-                      <strong>Your person</strong>
-                      <span className="phone-online">●</span>
-                      <small>little orbit messages</small>
-                    </div>
-                    <button
-                      type="button"
-                      className="phone-clear-button"
-                      title="Clear my chat"
-                      aria-label="Clear messages on my side"
-                      disabled={!messageClearKey}
-                      onClick={() => {
-                        if (!messageClearKey || !window.confirm("Clear your message history? The other person will still see everything.")) return;
-                        window.localStorage.setItem(messageClearKey, String(Date.now()));
-                        setMessageClearVersion((value) => value + 1);
-                      }}
-                    >
-                      ×
-                    </button>
-                  </header>
+                      <header className="phone-header">
+                        <span className="phone-header-symbol">
+                          <PixelIcon name="heart" size={18} />
+                        </span>
+                        <div className="phone-person-info">
+                          <strong>Your person</strong>
+                          <span className="phone-online" />
+                          <small>little orbit messages</small>
+                        </div>
+                        <button
+                          type="button"
+                          className="phone-clear-button"
+                          title="Clear my chat"
+                          aria-label="Clear messages on my side"
+                          disabled={!messageClearKey}
+                          onClick={() => {
+                            if (!messageClearKey || !window.confirm('Clear your message history? The other person will still see everything.')) return;
+                            window.localStorage.setItem(messageClearKey, String(Date.now()));
+                            setMessageClearVersion((value) => value + 1);
+                          }}
+                        >
+                          ×
+                        </button>
+                      </header>
 
-                  <div className="phone-date">A LITTLE NOTE BETWEEN TWO WORLDS</div>
+                      <div className="phone-date">A LITTLE NOTE BETWEEN TWO WORLDS</div>
 
-                  <div className="messages-list">
-                    {visibleMessages.length === 0 ? (
-                      <p className="empty-messages">Your little messages will appear here.</p>
-                    ) : (
-                      visibleMessages.map((message) => {
-                        const isSticker = message.content?.startsWith(STICKER_PREFIX);
-                        const sticker = isSticker
-                          ? message.content.slice(STICKER_PREFIX.length)
-                          : '';
+                      <div className="messages-list">
+                        {visibleMessages.length === 0 ? (
+                          <p className="empty-messages">Your little messages will appear here.</p>
+                        ) : (
+                          visibleMessages.map((message) => {
+                            const isSticker = message.content?.startsWith(STICKER_PREFIX);
+                            const sticker = isSticker
+                              ? message.content.slice(STICKER_PREFIX.length)
+                              : '';
 
-                        return (
-                          <div
-                            key={message.id}
-                            className={`message-item ${message.sender_id === userId ? 'my-message' : 'their-message'} ${isSticker ? 'sticker-message-item' : ''}`}
+                            return (
+                              <div
+                                key={message.id}
+                                className={`message-item ${message.sender_id === userId ? 'my-message' : 'their-message'} ${isSticker ? 'sticker-message-item' : ''}`}
+                              >
+                                {isSticker ? (
+                                  <span className="message-sticker">
+                                    {renderReactionIcon(sticker, 26)}
+                                  </span>
+                                ) : (
+                                  message.content
+                                )}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      <form onSubmit={sendMessage} className="message-form">
+                        <input
+                          value={messageText}
+                          onChange={(event) => setMessageText(event.target.value)}
+                          placeholder="Write a little message..."
+                          maxLength={1000}
+                        />
+                        <button type="submit" disabled={!messageText.trim()} aria-label="Send message">
+                          <PixelIcon name="send" size={16} />
+                        </button>
+                      </form>
+
+                      <div className="phone-divider" />
+                      <p className="phone-reaction-label">SEND A LITTLE FEELING</p>
+
+                      <div className="reaction-grid">
+                        {reactions.map((reaction) => (
+                          <button
+                            key={reaction.emoji}
+                            className="reaction-button"
+                            disabled={ownersCount < 2}
+                            onClick={() => sendReaction(reaction.emoji)}
+                            aria-label={`Send ${reaction.label} reaction`}
+                            title={reaction.label}
                           >
-                            {isSticker ? (
-                              <span className="message-sticker">{sticker}</span>
-                            ) : (
-                              message.content
-                            )}
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
+                            <PixelIcon name={reaction.icon} size={22} />
+                          </button>
+                        ))}
+                      </div>
 
-                  <form onSubmit={sendMessage} className="message-form">
-                    <input
-                      value={messageText}
-                      onChange={(event) => setMessageText(event.target.value)}
-                      placeholder="Write a little message..."
-                      maxLength={1000}
-                    />
-                    <button type="submit" disabled={!messageText.trim()} aria-label="Send message">
-                      ↗
-                    </button>
-                  </form>
+                      {recentReaction && (
+                        <div key={recentReaction} className="phone-sticker" aria-live="polite">
+                          <span>{renderReactionIcon(recentReaction, 26)}</span>
+                        </div>
+                      )}
 
-                  <div className="phone-divider" />
-                  <p className="phone-reaction-label">SEND A LITTLE FEELING</p>
-
-                  <div className="reaction-grid">
-                    {reactions.map((reaction) => (
-                      <button
-                        key={reaction.emoji}
-                        className="reaction-button"
-                        disabled={ownersCount < 2}
-                        onClick={() => sendReaction(reaction.emoji)}
-                        aria-label={`Send ${reaction.emoji} reaction`}
-                      >
-                        {reaction.emoji}
-                      </button>
-                    ))}
-                  </div>
-
-                  {recentReaction && (
-                    <div key={recentReaction} className="phone-sticker" aria-live="polite">
-                      <span>{recentReaction}</span>
-                    </div>
-                  )}
-
-                  <p className="reaction-hint">A tiny sound for your person.</p>
+                      <p className="reaction-hint">A tiny sound for your person.</p>
                     </>
                   </div>
+
                   <div className={`phone-home-screen ${phoneView === 'home' ? 'is-active' : ''}`}>
+                    <div className="phone-home-clock">
+                      {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </div>
+                    <div className="phone-home-date">
+                      {currentTime.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
+                    </div>
 
-                      <div className="phone-home-clock">
-                        {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </div>
-                      <div className="phone-home-date">
-                        {currentTime.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
-                      </div>
-
-                      <div className="phone-app-grid">
-                        <button
-                          type="button"
-                          className="phone-app-icon"
-                          onClick={() => setPhoneView('chat')}
-                          aria-label="Open OMess"
-                        >
-                          <span className="phone-app-glyph">✺</span>
-                          <span className="phone-app-name">OMess</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="phone-app-icon obom-app-icon"
-                          onClick={() => setPhoneView('minesweeper')}
-                          aria-label="Open OBom"
-                        >
-                          <span className="phone-app-glyph">◉</span>
-                          <span className="phone-app-name">OBom</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="phone-app-icon cloud-app-icon"
-                          onClick={() => setPhoneView('cloudrunner')}
-                          aria-label="Open ORun"
-                        >
-                          <span className="phone-app-glyph">☁</span>
-                          <span className="phone-app-name">ORun</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="phone-app-icon"
-                          onClick={() => setPhoneView('blackorbit')}
-                          aria-label="Open OJack"
-                        >
-                          <span className="phone-app-glyph">♠</span>
-                          <span className="phone-app-name">OJack</span>
-                        </button>
-                      </div>
+                    <div className="phone-app-grid">
+                      <button
+                        type="button"
+                        className="phone-app-icon"
+                        onClick={() => setPhoneView('chat')}
+                        aria-label="Open OMess"
+                      >
+                        <span className="phone-app-glyph">
+                          <PixelIcon name="app-chat" size={24} />
+                        </span>
+                        <span className="phone-app-name">OMess</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="phone-app-icon obom-app-icon"
+                        onClick={() => setPhoneView('minesweeper')}
+                        aria-label="Open OBom"
+                      >
+                        <span className="phone-app-glyph">
+                          <PixelIcon name="app-bomb" size={24} />
+                        </span>
+                        <span className="phone-app-name">OBom</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="phone-app-icon cloud-app-icon"
+                        onClick={() => setPhoneView('cloudrunner')}
+                        aria-label="Open ORun"
+                      >
+                        <span className="phone-app-glyph">
+                          <PixelIcon name="app-cloud" size={24} />
+                        </span>
+                        <span className="phone-app-name">ORun</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="phone-app-icon"
+                        onClick={() => setPhoneView('blackorbit')}
+                        aria-label="Open OJack"
+                      >
+                        <span className="phone-app-glyph">
+                          <PixelIcon name="app-spade" size={24} />
+                        </span>
+                        <span className="phone-app-name">OJack</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className={`phone-minesweeper-view ${phoneView === 'minesweeper' ? 'is-active' : ''}`}>
                     <Minesweeper onHome={() => setPhoneView('home')} onGameEvent={handleGameEvent} />
                   </div>
+
                   <div className={`phone-cloud-runner-view ${phoneView === 'cloudrunner' ? 'is-active' : ''}`}>
                     <DinoRunner onHome={() => setPhoneView('home')} />
                   </div>
@@ -1292,14 +1343,3 @@ function App() {
 }
 
 export default App;
-
-
-
-
-
-
-
-
-
-
-
